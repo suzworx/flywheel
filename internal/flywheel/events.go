@@ -306,6 +306,15 @@ type Event struct {
 	// combined tree and records a reading per member, each tagged with it. Only
 	// validated, owns_checked, inspected and landed may carry it.
 	Group string `json:"group,omitempty"`
+	// Workshop events (docs/design/workshops.md). A transferred event moves
+	// item Task from workshop From (empty on its first transfer) to workshop To
+	// and may name the handed-over artifact in Path and SHA256. A skipped event
+	// names the Workshop skipped and the reason in Note. An escape event names
+	// the Workshop whose gauges should have caught the defect, the defect in
+	// Note, and optionally From, the workshop that found it.
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	Workshop string `json:"workshop,omitempty"`
 	// Prev is the lineHash of the log's last complete line when this event was
 	// appended (issue #57): the tamper-evidence chain `flywheel verify --log`
 	// checks. Set by AppendEvents only; any value a caller supplies is overwritten.
@@ -439,6 +448,17 @@ var kinds = map[string]bool{
 	// Uncommitted (the paths still outside owns) and Note. It changes no
 	// status; validate's owns check reads its Uncommitted as a finished's.
 	"recommitted": true,
+	// transferred moves an item from one workshop to another (rule W1 of
+	// docs/design/workshops.md): Task, To (From empty on its first transfer),
+	// and optionally the handed-over Path and SHA256.
+	"transferred": true,
+	// skipped records the lead skipping a workshop with a reason (rule W2):
+	// Task, Workshop, Note and Session.
+	"skipped": true,
+	// escape records a defect found downstream that a workshop should have
+	// caught (rule W5): Task, Workshop (the one that should have caught it),
+	// Note (the defect) and optionally From (the workshop that found it).
+	"escape": true,
 	// tool_scanned records `flywheel toolroom vet` reading a fetched tree: Path
 	// the tree's key, SHA256 its tree hash. Task-less.
 	"tool_scanned": true,
@@ -756,6 +776,24 @@ func Validate(e Event) error {
 	}
 	if e.Kind == "ci_failed" && (!taskOK(e.Task) || e.Note == "") {
 		return fmt.Errorf("ci_failed event must carry a task and a note (the PR and its failing checks)")
+	}
+	if e.Kind == "transferred" && (!taskOK(e.Task) || e.To == "" || e.From == e.To) {
+		return fmt.Errorf("transferred event must carry a task and a to workshop different from from")
+	}
+	if e.Kind == "skipped" && (!taskOK(e.Task) || e.Workshop == "" || e.Note == "" || e.Session == "") {
+		return fmt.Errorf("skipped event must carry a task, a workshop, a note (the reason) and a session")
+	}
+	if e.Kind == "escape" && (!taskOK(e.Task) || e.Workshop == "" || e.Note == "") {
+		return fmt.Errorf("escape event must carry a task, a workshop (the one that should have caught it) and a note (the defect)")
+	}
+	if e.To != "" && e.Kind != "transferred" {
+		return fmt.Errorf("event kind %q cannot carry to", e.Kind)
+	}
+	if e.From != "" && e.Kind != "transferred" && e.Kind != "escape" {
+		return fmt.Errorf("event kind %q cannot carry from", e.Kind)
+	}
+	if e.Workshop != "" && e.Kind != "skipped" && e.Kind != "escape" {
+		return fmt.Errorf("event kind %q cannot carry workshop", e.Kind)
 	}
 	if len(e.Gates) > 0 && e.Kind != "ci_failed" {
 		return fmt.Errorf("event kind %q cannot carry gates", e.Kind)
