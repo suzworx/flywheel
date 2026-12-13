@@ -58,6 +58,7 @@ type Config struct {
 	Version     int                `json:"version"`
 	Workers     []Worker           `json:"workers"`
 	Lines       []Line             `json:"lines,omitempty"`
+	Workshops   []Workshop         `json:"workshops,omitempty"`
 	Limits      Limits             `json:"limits,omitempty"`
 	Feedback    Feedback           `json:"feedback,omitempty"`
 	Lease       *LeaseConfig       `json:"lease,omitempty"`
@@ -1549,6 +1550,7 @@ func (c Config) validateLoad() error {
 	}
 	problems = append(problems, c.WorkerPolicy.problems()...)
 	problems = append(problems, c.Deliver.problems()...)
+	problems = append(problems, c.workshopProblems()...)
 	seenLines := make(map[string]bool)
 	for i, l := range c.Lines {
 		where := fmt.Sprintf("lines[%d]", i)

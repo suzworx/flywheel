@@ -99,7 +99,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 ### `planned`
 - Written by: the planner or lead, via `flywheel log --task <id> --kind planned --brief <path> [--session S --model M] [--goal G] [--note TEXT]`.
 - Carries: `task`, `brief` (the brief file's path), `header` (the parsed brief header — owns,
-  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind and sha256 — as recorded when the
+  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind, workshop (the `workshop:` line, lowercased, checked by `flywheel lint` against the configured `workshops`) and sha256 — as recorded when the
   event was appended; `Kind` is the optional `kind:` line, issue #475, trimmed and lowercased, the
   last one winning, which routing and `flywheel stats --by model --kind` read and `flywheel lint`
   checks against `lint.kinds` in config, default `feature`, `fix`, `refactor`, `test`, `docs`,
