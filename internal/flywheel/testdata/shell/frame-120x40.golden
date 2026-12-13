@@ -1,0 +1,40 @@
+flywheel · demo · v0.86.0 · takt — · working 2 · landed 5 · $0.42 · browser off · desktop off
+┌─[1] Workshops────────────────────┐┏━[3] Log━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┌─[4] Browser──────────────────────┐
+│Planning   1  2m                  │┃12:01 planned shell-layout                    ┃│no browser session (flywheel brow~│
+│Build      2  4m                  │┃12:02 dispatched shell-layout attempt 1       ┃│                                  │
+│QC         1  1m                  │┃12:05 finished shell-layout                   ┃│                                  │
+│Delivery   0                      │┃needs you: inspect shell-layout? [y]es [n]o [~┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+└──────────────────────────────────┘┃                                              ┃│                                  │
+┌─[2] Units────────────────────────┐┃                                              ┃│                                  │
+│shell-layout  building claude-hai~│┃                                              ┃│                                  │
+│shell-data    planned             │┃                                              ┃│                                  │
+│a-very-long-unit-name-that-must-b~│┃                                              ┃└──────────────────────────────────┘
+│                                  │┃                                              ┃┌─[5] Desktop──────────────────────┐
+│                                  │┃                                              ┃│desktop bridge off                │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+│                                  │┃                                              ┃│                                  │
+└──────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛└──────────────────────────────────┘
+:
+1-5 panes · tab focus · : command · / filter · ? keys · y/n/o answer · q quit
