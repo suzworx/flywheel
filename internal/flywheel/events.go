@@ -459,6 +459,15 @@ var kinds = map[string]bool{
 	// caught (rule W5): Task, Workshop (the one that should have caught it),
 	// Note (the defect) and optionally From (the workshop that found it).
 	"escape": true,
+	// tool_scanned records `flywheel toolroom vet` reading a fetched tree: Path
+	// the tree's key, SHA256 its tree hash. Task-less.
+	"tool_scanned": true,
+	// tool_vetted records `flywheel toolroom approve` on a scanned tree: Path,
+	// SHA256, Verdict (approve or reject), Session and Note. Task-less.
+	"tool_vetted": true,
+	// tool_installed records a vetted tree installed at its one Paths entry:
+	// Path, SHA256 and the install dir. Task-less.
+	"tool_installed": true,
 }
 
 // kindList names every kind, sorted, for Validate's unknown-kind error (issue
@@ -587,7 +596,7 @@ func attemptOK(s string) bool {
 // is a journal line that may or may not name a task (issue #409).
 func floorLevel(kind string) bool {
 	switch kind {
-	case "staffed", "lead_edit", "goal", "session_start", "session_command", "session_end", "probed", "sharded", "note", "recovered", "reanchored", "release_audited", "health", "suspended", "unsuspended", "worktree_discarded":
+	case "staffed", "lead_edit", "goal", "session_start", "session_command", "session_end", "probed", "sharded", "note", "recovered", "reanchored", "release_audited", "health", "suspended", "unsuspended", "worktree_discarded", "tool_scanned", "tool_vetted", "tool_installed":
 		return true
 	default:
 		return false
@@ -736,6 +745,16 @@ func Validate(e Event) error {
 	}
 	if e.Kind == "recommitted" && (!taskOK(e.Task) || e.Session == "") {
 		return fmt.Errorf("recommitted event must carry a task and a session")
+	}
+	if e.Kind == "tool_scanned" && (e.Task != "" || e.Path == "" || e.SHA256 == "") {
+		return fmt.Errorf("tool_scanned event must carry a path and sha256, and no task")
+	}
+	if e.Kind == "tool_vetted" && (e.Task != "" || e.Path == "" || e.SHA256 == "" || e.Session == "" || e.Note == "" ||
+		e.Verdict != "approve" && e.Verdict != "reject") {
+		return fmt.Errorf("tool_vetted event must carry a path, sha256, session, note and verdict approve or reject, and no task")
+	}
+	if e.Kind == "tool_installed" && (e.Task != "" || e.Path == "" || e.SHA256 == "" || len(e.Paths) != 1) {
+		return fmt.Errorf("tool_installed event must carry a path, sha256 and one install path, and no task")
 	}
 	if e.Kind == "group_reviewed" && (!groupTaskOK(e.Task) || e.Verdict != "pass" && e.Verdict != "correct") {
 		return fmt.Errorf("group_reviewed event must carry a group:<id> task and verdict pass or correct")
