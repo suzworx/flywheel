@@ -110,6 +110,23 @@ An empty category is `[]`, never `null`.
 
 The file is written to `.flywheel/toolroom/profile.json` under `--dir`, and it is a generated file: rerun `flywheel toolroom profile` rather than editing it.
 
+## Scaffolding
+
+```
+flywheel toolroom scaffold <skill|agent|brief> <name> [--workshop W] [--dir DIR]
+```
+
+`scaffold` writes a skeleton for the lead to complete, drafted from the profile (the same detection as `profile`):
+
+| Kind | Writes | Holds |
+| --- | --- | --- |
+| `skill` | `.claude/skills/<name>/SKILL.md` | front matter (`name`, a TODO `description` naming the workshop), a `## Project` section listing the detected stacks, test runners and task runners, `## Rules` and `## Checks` TODOs |
+| `agent` | `.claude/agents/<name>.md` | front matter with `tools: Read, Grep, Glob, Bash`, the same `## Project` section, `## Do` and `## Report` TODOs |
+| `brief` | `.flywheel/briefs/templates/<name>.txt` | a brief header (`owns: TODO`, `needs: none`, `kind: feature`, `workshop: W`), one `gate:` per detected test runner (`go test ./...`, `npm test`, `pytest`, else `TODO`), `git diff --check`, and the task headings |
+
+`--workshop` defaults to `build`. It never overwrites: an existing file is refused (exit 6, rule `scaffold-exists`).
+On success it prints `wrote <path>`. Exit codes: 0 written, 1 error, 2 usage (not two arguments, an unknown kind, a name that is not lowercase letters, digits and dashes), 6 refused.
+
 ## Vetting
 
 ```
