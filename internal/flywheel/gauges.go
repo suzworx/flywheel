@@ -1154,23 +1154,53 @@ func unlandedOwners(events []Event) []string {
 // read against L's own ledger the same way, returning "T (another ledger
 // <L>)" (issue #918); an unreadable L attributes nothing. Once T has landed
 // its paths are T's only while they match T's landed tree (landedTaskTree,
-// issue #937).
+// issue #937). Any other path is attributed by workdirTaskOwner when a
+// dispatched unit named it as its --workdir.
 func taskWorktreeOwner(dir string, events []Event, wtPath string) string {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return ""
+		return workdirTaskOwner(events, wtPath)
 	}
 	root := filepath.Clean(filepath.Join(abs, ".flywheel", "worktrees"))
 	wt := filepath.Clean(wtPath)
 	if !isPathEqual(filepath.Dir(wt), root) {
-		return otherLedgerTaskOwner(wt)
+		if t := otherLedgerTaskOwner(wt); t != "" {
+			return t
+		}
+		return workdirTaskOwner(events, wtPath)
 	}
 	for _, t := range unlandedOwners(events) {
 		if isPathEqual(filepath.Join(root, t), wt) {
 			return t
 		}
 	}
-	return ""
+	return workdirTaskOwner(events, wtPath)
+}
+
+// workdirTaskOwner returns the dispatched, unlanded task T whose latest
+// dispatched event records wtPath as its Workdir, else "" (a unit run with
+// `flywheel run --workdir <sibling>` against the main ledger). Such a unit's
+// worktree keeps no ledger that names it, so the dispatch record is the only
+// place its ownership shows. When several tasks match, the one whose latest
+// dispatched event comes last in the log wins.
+func workdirTaskOwner(events []Event, wtPath string) string {
+	latest := map[string]int{}
+	workdir := map[string]string{}
+	for i, e := range events {
+		if e.Kind == "dispatched" && e.Task != "" {
+			latest[e.Task] = i
+			workdir[e.Task] = e.Workdir
+		}
+	}
+	owner, at := "", -1
+	for _, t := range unlandedOwners(events) {
+		i := latest[t]
+		if workdir[t] == "" || !samePath(workdir[t], wtPath) || i <= at {
+			continue
+		}
+		owner, at = t, i
+	}
+	return owner
 }
 
 // otherLedgerTaskOwner returns "T (another ledger <L>)" when the cleaned wt
