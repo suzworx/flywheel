@@ -288,7 +288,7 @@ func ValidateTask(dir, task string, o ValidateOptions) (GaugeResult, error) {
 	// refuses as run does. An unreadable config skips this check.
 	cfg, _, cfgErr := LoadConfig(o.Dir)
 	if cfgErr == nil {
-		if r := fullSuiteRefusal(o.Dir, cfg.Lint, header.Gates, header.Owns); r != nil {
+		if r := fullSuiteRefusal(o.Dir, cfg.Lint, header.Kind, header.Gates, header.Owns); r != nil {
 			return GaugeResult{}, r
 		}
 		// Required gates (issue #751): refuse as run does.

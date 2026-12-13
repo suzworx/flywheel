@@ -55,6 +55,10 @@ type LintResult struct {
 // (issue #652); owns under lint.full_suite_paths prefixes need each selected
 // prefix's pattern instead, one finding per miss (fullSuiteMissing);
 // an invalid lint.full_suite or lint.full_suite_paths pattern is a problem.
+// The gate profile reads the unit's kind: a kind: test
+// unit skips those full-suite checks and warns instead about each gate that
+// runs the whole suite (gateRunsWholeSuite), and a kind: feature or fix unit
+// with no gates warns that no gate runs the full suite, never a problem.
 // Each lint.required_gates pattern no gate matches, under every key that
 // applies, is a problem (requiredGatesMissing, issue #751), as is each
 // lint.required_live_gates pattern no live-gate matches
@@ -99,9 +103,21 @@ func lintBrief(dir, path string, list func(string) (string, error)) (LintResult,
 	if lc == nil {
 		lc = &LintConfig{}
 	}
-	if missing, err := fullSuiteMissing(dir, lc, header.Gates, header.Owns); err != nil {
+	missing, err := fullSuiteMissing(dir, lc, header.Gates, header.Owns)
+	switch {
+	case err != nil:
 		res.Problems = append(res.Problems, err.Error())
-	} else {
+	case header.Kind == "test":
+		// Gate profile: a test unit gates its own test and lint, so the
+		// full-suite wants do not apply to it, and a gate running the whole
+		// suite is a warning.
+		wants, _ := fullSuiteWants(dir, lc, header.Owns)
+		for i, g := range header.Gates {
+			if gateRunsWholeSuite(g, wants) {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("gate %d runs the whole suite; a kind: test unit gates its own test and lint (gate profile)", i+1))
+			}
+		}
+	default:
 		for _, w := range missing {
 			switch {
 			case lc.FullSuiteRequired:
@@ -112,6 +128,11 @@ func lintBrief(dir, path string, list func(string) (string, error)) (LintResult,
 				res.Warnings = append(res.Warnings, w.String()+"; set lint.full_suite_paths to change it)")
 			}
 		}
+	}
+	// Gate profile: a feature or fix unit with no gates gates the full suite;
+	// full_suite_required already made that a problem above.
+	if k := header.Kind; (k == "feature" || k == "fix") && len(header.Gates) == 0 && !lc.FullSuiteRequired {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("no gate runs the full suite; a kind: %s unit gates the full suite (gate profile)", k))
 	}
 	// Required gates (issue #751): explicit config is the opt-in, so every
 	// miss is a problem.
@@ -1117,6 +1138,68 @@ func fullSuiteWants(dir string, lc *LintConfig, owns []string) ([]fullSuiteWant,
 	}
 	slices.SortFunc(wants, func(a, b fullSuiteWant) int { return strings.Compare(a.Prefix, b.Prefix) })
 	return wants, nil
+}
+
+// gateRunsWholeSuite reports whether gate runs the whole test suite (the gate
+// profile): it matches one of wants' patterns, or one of its pipeline stages is
+// a whole-suite run (wholeSuiteStage). A kind: test unit gates its own test and
+// lint, so lintBrief warns about such a gate.
+func gateRunsWholeSuite(gate string, wants []fullSuiteWant) bool {
+	if slices.ContainsFunc(wants, func(w fullSuiteWant) bool { return regexp.MustCompile(w.Pattern).MatchString(gate) }) {
+		return true
+	}
+	for _, cmd := range splitGateCommands(gate) {
+		if slices.ContainsFunc(cmd.stages, wholeSuiteStage) {
+			return true
+		}
+	}
+	return false
+}
+
+// wholeSuiteStage reports whether one pipeline stage runs the whole test suite
+// with no target: go test ./..., rails test, pytest in its forms, rspec or
+// cargo test with no non-flag argument, and npm, pnpm, yarn or bun test with no
+// argument but a bare --. Leading VAR=value words and bundle exec are skipped.
+func wholeSuiteStage(stage string) bool {
+	f := strings.Fields(strings.TrimLeft(stage, " \t\r!({"))
+	for len(f) > 0 && envAssignRE.MatchString(f[0]) {
+		f = f[1:]
+	}
+	if rest, ok := wordsThen(f, "bundle", "exec"); ok {
+		f = rest
+	}
+	if args, ok := wordsThen(f, "go", "test"); ok {
+		return slices.Contains(args, "./...")
+	}
+	for _, prog := range [][]string{{"rails", "test"}, {"bin/rails", "test"}, {"rspec"}, {"cargo", "test"},
+		{"pytest"}, {"python", "-m", "pytest"}, {"python3", "-m", "pytest"}, {"uv", "run", "pytest"}, {"poetry", "run", "pytest"}} {
+		if args, ok := wordsThen(f, prog...); ok {
+			return noTargetArg(args)
+		}
+	}
+	for _, pm := range []string{"npm", "pnpm", "yarn", "bun"} {
+		for _, words := range [][]string{{pm, "test"}, {pm, "run", "test"}} {
+			if args, ok := wordsThen(f, words...); ok {
+				return !slices.ContainsFunc(args, func(a string) bool { return a != "--" })
+			}
+		}
+	}
+	return false
+}
+
+// wordsThen reports whether the words f starts with are words, and returns the
+// words after them.
+func wordsThen(f []string, words ...string) ([]string, bool) {
+	if len(f) < len(words) || !slices.Equal(f[:len(words)], words) {
+		return nil, false
+	}
+	return f[len(words):], true
+}
+
+// noTargetArg reports whether args has no non-flag argument: a word not
+// starting with -.
+func noTargetArg(args []string) bool {
+	return !slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") })
 }
 
 // requiredGateWant is one lint.required_gates pattern no gate matched (issue
