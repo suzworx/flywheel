@@ -93,6 +93,10 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 	return pos, nil
 }
 
+// ledgerRoot is resolveLedgerDir's lookup; tests narrow it, see
+// main_ledger_test.go.
+var ledgerRoot = flywheel.LedgerRoot
+
 // resolveLedgerDir points fs's dir flag, when it has one, at the main
 // checkout when its value is a `flywheel run --worktree` task worktree
 // (flywheel.LedgerRoot): that worktree holds a stale copy of the ledger, so a
@@ -104,7 +108,7 @@ func resolveLedgerDir(fs *flag.FlagSet, w io.Writer) {
 	if f == nil {
 		return
 	}
-	root, task, err := flywheel.LedgerRoot(f.Value.String())
+	root, task, err := ledgerRoot(f.Value.String())
 	if err != nil || task == "" {
 		return
 	}
