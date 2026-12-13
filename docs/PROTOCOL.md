@@ -172,7 +172,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   text like `gate: (as the brief)` by lint's placeholder-phrase rule: run refuses with rule `gate-command` (exit 6) naming the gate and
   word, before the dispatch lock (only a `dispatch_refused` event is recorded, issue #662). No gate
   is run; words in config `lint.gate_commands` are always accepted.
-- Not written when config `lint.full_suite_required` is true and none of those gates matches the
+- Not written when config `lint.full_suite_required` is true, the brief is not `kind: test`, and none of those gates matches the
   full-suite pattern (`lint.full_suite`, else the toolchain default; or, when an owned path is under
   a `lint.full_suite_paths` prefix, every such prefix's pattern): run refuses with rule
   `full-suite` (exit 6) naming each missed pattern, before the dispatch lock (only a `dispatch_refused`
