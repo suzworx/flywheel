@@ -72,6 +72,8 @@ type Config struct {
 	Integration *IntegrationConfig `json:"integration,omitempty"`
 	Factory     *FactoryConfig     `json:"factory,omitempty"`
 	Ship        *ShipConfig        `json:"ship,omitempty"`
+	// Deliver tunes flywheel deliver: the PR, CI, merge, deploy and check steps.
+	Deliver *DeliverConfig `json:"deliver,omitempty"`
 	// WorkerPolicy is the project's worker command policy (issue #692).
 	WorkerPolicy *WorkerPolicy `json:"worker_policy,omitempty"`
 	// LeadBuilt caps a unit the lead built with no worker (issue #722).
@@ -1546,6 +1548,7 @@ func (c Config) validateLoad() error {
 		}
 	}
 	problems = append(problems, c.WorkerPolicy.problems()...)
+	problems = append(problems, c.Deliver.problems()...)
 	seenLines := make(map[string]bool)
 	for i, l := range c.Lines {
 		where := fmt.Sprintf("lines[%d]", i)
