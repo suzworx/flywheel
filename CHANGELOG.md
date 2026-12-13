@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.85.0](https://github.com/suzworx/flywheel/compare/v0.84.8...v0.85.0) (2026-12-13)
+
+
+### Features
+
+* a claude worker's variant sets claude --effort ([#959](https://github.com/suzworx/flywheel/issues/959)) ([77c214c](https://github.com/suzworx/flywheel/commit/77c214cf4f700582109a8d35c9a0114e73f1f968))
+* flywheel toolroom profile detects the project's stack ([#962](https://github.com/suzworx/flywheel/issues/962)) ([ecfa383](https://github.com/suzworx/flywheel/commit/ecfa38350526b3fab6e434246011968b5ad0389f))
+
 ## [0.84.8](https://github.com/suzworx/flywheel/compare/v0.84.7...v0.84.8) (2026-11-14)
 
 
