@@ -1190,7 +1190,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 
 ### `landed`
 - Written by: the CLI only, via `flywheel land <task> --commit <sha>` or `flywheel land --group`.
-- Carries: `task`, `commit`, `note`, and `group` (`group:<id>`) when landed by `land --group`.
+- Carries: `task`, `commit`, `note`, `session` when the landing names one (`land --commit <sha> --session S`, the exception's session, or `land --pr`'s; a worker session of the unit refuses T4), and `group` (`group:<id>`) when landed by `land --group`.
 - **Group landing** ([#775](https://github.com/suzworx/flywheel/issues/775)):
   `flywheel land --group <goal|tasks:a,b> --commit <sha> [--note N] [--allow-untriaged R]`
   lands every member of a group (`GroupMembers`) on the one merge commit. It takes no task id and
