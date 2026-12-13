@@ -5,12 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/suzworx/flywheel/internal/flywheel"
 )
 
 func init() {
-	toolroomSubs["vet"] = toolroomSub{usage: "vet <path> [--json]", run: runToolroomVet}
+	toolroomSubs["vet"] = toolroomSub{usage: "vet <path> [--json] [--dir DIR]", run: runToolroomVet}
 	// toolroom_cmd.go's init rendered the toolroom usage before this file's
 	// init added vet to toolroomSubs, so the help is rendered again here.
 	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
@@ -19,10 +21,12 @@ func init() {
 // runToolroomVet prints the vet report of one path: a text report, or the
 // report as JSON with --json. Findings are information, so the exit is 0 for
 // every report that printed; 1 is an error (a missing path), 2 a usage error.
+// When --dir holds a .flywheel dir, the scan is recorded in its ledger first.
 func runToolroomVet(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("toolroom vet", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	dir := fs.String("dir", ".", "the repository whose ledger records the scan")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		fmt.Fprintf(stderr, "flywheel toolroom vet: %v\n", err)
@@ -38,6 +42,12 @@ func runToolroomVet(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "flywheel toolroom vet: %v\n", err)
 		return 1
+	}
+	if info, err := os.Stat(filepath.Join(*dir, ".flywheel")); err == nil && info.IsDir() {
+		if err := flywheel.RecordToolScan(*dir, pos[0], rep.SHA256); err != nil {
+			fmt.Fprintf(stderr, "flywheel toolroom vet: %v\n", err)
+			return 1
+		}
 	}
 	if *asJSON {
 		b, err := json.MarshalIndent(rep, "", "  ")

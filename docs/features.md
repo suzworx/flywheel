@@ -79,7 +79,10 @@ git still works.*
   REF out. Without `--base` a new `fw/<task>` starts from `origin/<integration.branch>` (else the
   local branch) when `integration.branch` is set, and is refused when neither resolves; otherwise
   from the main checkout's HEAD, with a warning when HEAD carries commits `origin/main` lacks
-  (#550). The `dispatched` event's `base` records the commit the unit branched from.
+  (#550). A set `integration.branch` that is stale (the checkout is on another branch, or it is
+  already merged into `origin/<default>`) adds a warning naming `flywheel config set
+  integration.branch <branch>`; the dispatch goes ahead (F9, epic #960). The `dispatched` event's
+  `base` records the commit the unit branched from.
   On a `--worktree` or `--workdir` unit the lead message of every dispatch, fresh or correction,
   names the worker's absolute tree and says the flywheel root is not it, so a worker never reads
   the main checkout's paths ([#805](https://github.com/suzworx/flywheel/issues/805)).
@@ -469,6 +472,8 @@ With no model at all, the `sim` adapter replays a recorded run file (the worker'
 
 **Full-suite gate required.** `flywheel lint` warns when no gate matches the full-suite pattern (`lint.full_suite`, else `go test ... ./...` with go.mod or a package manager's `test` script with package.json). Set `lint.full_suite_required` to `true` in config and that miss (a brief with no gates included) is a problem, and `flywheel run` refuses the attempt's gates (a delta's merged with the base brief's) with rule `full-suite` (exit 6) before dispatch, so a unit gated on a few test files cannot validate green and fail in CI ([#652](https://github.com/suzworx/flywheel/issues/652)). `flywheel validate` refuses the effective brief the same way before any gate runs, so a brief re-planned after dispatch cannot drop its full-suite gate unseen. In a monorepo, `lint.full_suite_paths` maps an owns-path prefix (`"apps/api/"`) to its own pattern: the longest prefix over each owned path selects it, every selected pattern must be matched, and owns under no prefix fall back to `lint.full_suite`.
 
+**Gate profiles per unit kind.** The full-suite rule reads the brief's `kind:`. A `kind: test` unit writes its test red first and gates only that test and lint: lint never asks it for the full suite (nor does `lint.full_suite_required`, in lint, run or validate), and instead warns about each gate that runs the whole suite (`go test ./...`, `bin/rails test` or `rspec` with no path, `npm test` with no filter, `pytest` with no path, `cargo test` with no filter, or a gate matching the full-suite pattern). A `kind: feature` or `kind: fix` unit with no gates at all gets a warning that it gates the full suite. Both stay warnings.
+
 **Required gates.** `lint.required_gates` maps an owns-path prefix (`""` for every brief) to a list of patterns, each of which some gate must match. Unlike `lint.full_suite_paths`, every prefix over an owned path applies, not only the longest, so a project can require a quality check beside its test suite. A miss is a `flywheel lint` problem, and `flywheel run` and `flywheel validate` refuse it with rule `required-gates` (exit 6); config load rejects an invalid pattern ([#751](https://github.com/suzworx/flywheel/issues/751)):
 
 ```json
@@ -508,6 +513,8 @@ With no model at all, the `sim` adapter replays a recorded run file (the worker'
 ## Product lines and staffing
 
 **Product lines.** `.flywheel/config.json` `lines` names the parts of the product and who builds them — `{"name": "cli", "worker": "default", "owns": ["internal/", "cmd/"]}`. A unit belongs to the line its brief names (`line: cli`) or the first line whose `owns` cover all of its `owns:`; `flywheel run` staffs it with that line's worker (an explicit `--worker` wins) and records the line on the dispatch. `flywheel factory` shows each product line — its worker, how many units are on it, building and landed — and a LINE column in the units table.
+
+**Workshops.** `.flywheel/config.json` `workshops` names the stages of the value stream ([design](design/workshops.md)): each entry has a `name`, a time `budget` (a Go duration such as `2m`), `exit` check commands, the `drafts` and `decides` roles and a `wip` limit (0 is unlimited) — `{"name": "build", "budget": "5m", "exit": ["go test ./..."], "drafts": "haiku builder", "decides": "inspector"}`. Config load refuses an invalid name, a duplicate, a budget that is not a positive duration, a negative `wip` or an empty exit command. A brief's `workshop:` line names the workshop a unit runs in; with workshops configured, `flywheel lint` reports an empty line or a name that is not configured as a problem, and with none configured any name passes.
 
 **Staffing.** `.flywheel/config.json` `staffing` declares the factory's roles — `lead` (the agent that writes briefs and lands units), `inspector` (audits units before landing), `auditor` (audits after landing), and `reviewer` (the agent that reads a unit's diff, below). Each role names an adapter (opencode, claude, sim, codex, or cli for a person), model, and optional session (the name used with `flywheel staff`). `flywheel init` validates the independence rules: the auditor must not be the same agent and model as the lead or inspector (an audit is only independent when it is) unless `staffing.auditor.independence` is `"session"`, which lets a single-model factory rely on the audit's fresh-session check instead (issue #463), and the reviewer must not share a session with the lead or inspector. `flywheel factory` shows each configured role beside the floor's registered session and raises an andon when they disagree.
 

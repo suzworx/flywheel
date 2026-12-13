@@ -45,6 +45,9 @@ type LandMergeResult struct {
 //     branch); .flywheel/briefs/<task>.land-delta.txt — the unit's brief
 //     header and a correction naming the conflicted paths — is written, and
 //     a RuleRefusal Rule "land" says what to dispatch and how to finish;
+//     a rebase that went through is recorded as a rebased event at onto's
+//     commit, so the re-validation's owns check measures only the unit's own
+//     commits (F8, epic #960);
 //  5. ValidateTask on the rebased worktree re-runs the gates; !OK() → Rule
 //     "land" (the branch stays rebased; fix and land again);
 //  6. every landing rule (T5, T7, T9 — AllowUntriaged as land
@@ -138,6 +141,18 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 				return result, fmt.Errorf("git rebase %s in %s: %w: %s", onto, workdir, err, strings.TrimSpace(out))
 			}
 			return landConflict(o.Dir, workdir, task, onto, events, result)
+		}
+		// Record the new base as flywheel rebase does, so the owns check
+		// below measures only the unit's own commits (F8, epic #960).
+		oldBase := dispatchBase(events, task, "")
+		if oldBase == "" {
+			oldBase = "none"
+		}
+		if err := AppendEvent(o.Dir, Event{Task: task, Kind: "rebased", Base: headCommit(o.Dir), Note: fmt.Sprintf("was %s, onto %s (land --merge)", oldBase, onto)}); err != nil {
+			return result, fmt.Errorf("record the rebase of %s onto %s: %w", task, onto, err)
+		}
+		if events, err = ReadEvents(o.Dir); err != nil {
+			return result, err
 		}
 	}
 

@@ -58,6 +58,7 @@ type Config struct {
 	Version     int                `json:"version"`
 	Workers     []Worker           `json:"workers"`
 	Lines       []Line             `json:"lines,omitempty"`
+	Workshops   []Workshop         `json:"workshops,omitempty"`
 	Limits      Limits             `json:"limits,omitempty"`
 	Feedback    Feedback           `json:"feedback,omitempty"`
 	Lease       *LeaseConfig       `json:"lease,omitempty"`
@@ -84,6 +85,13 @@ type Config struct {
 	Attest *AttestConfig `json:"attest,omitempty"`
 	// Ledger places the event log outside the checkout (issue #464).
 	Ledger *LedgerConfig `json:"ledger,omitempty"`
+	// Roles maps a factory role (build, test, review, plan, ...) to a worker
+	// name (F6): flywheel run staffs a unit with no line and no --worker from
+	// its role, and flywheel lint refuses an expensive build or test worker.
+	Roles map[string]string `json:"roles,omitempty"`
+	// ExpensiveModels lists model-id substrings that mark a model expensive;
+	// nil means DefaultExpensiveModels.
+	ExpensiveModels []string `json:"expensive_models,omitempty"`
 }
 
 // AttestConfig tunes flywheel attest (issue #895).
@@ -1546,6 +1554,8 @@ func (c Config) validateLoad() error {
 		}
 	}
 	problems = append(problems, c.WorkerPolicy.problems()...)
+	problems = append(problems, c.rolesProblems()...)
+	problems = append(problems, c.workshopProblems()...)
 	seenLines := make(map[string]bool)
 	for i, l := range c.Lines {
 		where := fmt.Sprintf("lines[%d]", i)

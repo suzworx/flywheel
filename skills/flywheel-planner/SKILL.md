@@ -29,6 +29,8 @@ You do:
   don't-touch list, gates, acceptance criteria and the report contract.
 - Give every work order a gate that runs the full suite, and own the tests of the packages that
   import a changed Go package: `flywheel lint` warns on both (`lint.full_suite`, `lint.importers`).
+  The exception is a `kind: test` unit (a test written red first): it gates its own test and lint,
+  never the whole suite, and lint warns on a whole-suite gate there (gate profile).
 - Gate JavaScript tests with the repository's own runner (`npm test -- <file>`, or the runner its
   test script calls), never another one: `flywheel lint` warns on a gate running `node --test`,
   vitest, jest, mocha, ava or playwright outside package.json's set (`lint.test_runners`).

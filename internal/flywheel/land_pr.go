@@ -224,7 +224,7 @@ func landPRUnit(dir string, events []Event, task, sha, url, session, inspectNote
 	if err := InspectTask(dir, task, InspectOptions{Dir: dir, Verdict: "pass", Commit: sha, Session: session, Note: inspectNote}); err != nil {
 		return fail(err)
 	}
-	if err := LandTaskWithException(dir, task, sha, note, false, "", "", "", ""); err != nil {
+	if err := LandTaskWithException(dir, task, sha, note, false, "", "", session, ""); err != nil {
 		return fail(err)
 	}
 	return PRUnitOutcome{Task: task, Outcome: "landed"}
