@@ -78,6 +78,7 @@ func RenderText(w io.Writer, f Floor, width int, color bool) {
 	renderHeader(w, f, width)
 	renderFloor(w, f, modelLineWd, width)
 	renderProductLines(w, f, width)
+	renderWorkshops(w, f, width)
 	renderUnits(w, f, taskWd, modelWd, color)
 	renderGroups(w, f, width)
 	renderAndon(w, f, color)
@@ -139,6 +140,31 @@ func renderProductLines(w io.Writer, f Floor, width int) {
 			pl.Units, pl.Building, pl.Landed)
 		if len(pl.Owns) > 0 {
 			line = line + "  owns " + strings.Join(pl.Owns, ", ")
+		}
+		fmt.Fprintf(w, "%s\n", truncate(line, width))
+	}
+}
+
+// renderWorkshops prints each configured workshop: its budget, items against
+// its WIP limit, units in flight, skips and escapes, then its item ids, each
+// line cut to the render width; nothing when no workshop is configured.
+func renderWorkshops(w io.Writer, f Floor, width int) {
+	if len(f.Workshops) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "\nworkshops\n")
+	for _, ws := range f.Workshops {
+		items := fmt.Sprintf("%d", len(ws.Items))
+		if ws.WIP > 0 {
+			items += fmt.Sprintf("/%d", ws.WIP)
+		}
+		line := fmt.Sprintf("  %-12s  budget %-5s  items %s  units %d  skipped %d  escapes %d",
+			ws.Name, orDash(ws.Budget), items, ws.Units, ws.Skipped, ws.Escapes)
+		if ws.Over {
+			line += " OVER WIP"
+		}
+		if len(ws.Items) > 0 {
+			line += "  " + strings.Join(ws.Items, ", ")
 		}
 		fmt.Fprintf(w, "%s\n", truncate(line, width))
 	}
@@ -420,11 +446,23 @@ type jProductLine struct {
 	Limit    int            `json:"limit,omitempty"`
 }
 
+type jWorkshop struct {
+	Name    string   `json:"name"`
+	Budget  string   `json:"budget,omitempty"`
+	WIP     int      `json:"wip,omitempty"`
+	Items   []string `json:"items,omitempty"`
+	Units   int      `json:"units"`
+	Skipped int      `json:"skipped"`
+	Escapes int      `json:"escapes"`
+	Over    bool     `json:"over,omitempty"`
+}
+
 type jFloor struct {
 	Dir          string         `json:"dir"`
 	Refreshed    string         `json:"refreshed"`
 	Lines        []jLine        `json:"lines"`
 	ProductLines []jProductLine `json:"product_lines,omitempty"`
+	Workshops    []jWorkshop    `json:"workshops,omitempty"`
 	Staffing     jStaff         `json:"staffing"`
 	Units        []jUnit        `json:"units"`
 	Groups       []GroupState   `json:"groups,omitempty"`
@@ -443,6 +481,9 @@ func RenderJSON(w io.Writer, f Floor) {
 	}
 	for _, pl := range f.ProductLines {
 		j.ProductLines = append(j.ProductLines, jProductLine{Name: pl.Name, Worker: pl.Worker, Owns: pl.Owns, Units: pl.Units, Building: pl.Building, Landed: pl.Landed, Stations: pl.Stations, WIP: pl.WIP, Limit: pl.Limit})
+	}
+	for _, ws := range f.Workshops {
+		j.Workshops = append(j.Workshops, jWorkshop{Name: ws.Name, Budget: ws.Budget, WIP: ws.WIP, Items: ws.Items, Units: ws.Units, Skipped: ws.Skipped, Escapes: ws.Escapes, Over: ws.Over})
 	}
 	js := jStaff{Lead: f.Staffing.Lead}
 	for _, r := range f.Staffing.Roles {
