@@ -448,6 +448,13 @@ var kinds = map[string]bool{
 	// Uncommitted (the paths still outside owns) and Note. It changes no
 	// status; validate's owns check reads its Uncommitted as a finished's.
 	"recommitted": true,
+	// browser records one `flywheel browser` step: Task the unit, Session, Note
+	// the step line, RC 0 or 1, Reason the error's first line. Only a unit whose
+	// brief grants `tools: browser` may take one.
+	"browser": true,
+	// desktop records one `flywheel desktop` step, with the same fields as
+	// browser and the same `tools:` grant.
+	"desktop": true,
 	// transferred moves an item from one workshop to another (rule W1 of
 	// docs/design/workshops.md): Task, To (From empty on its first transfer),
 	// and optionally the handed-over Path and SHA256.
