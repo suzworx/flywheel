@@ -564,6 +564,9 @@ func (a claudeAdapter) Command(r RunRequest) (string, []string) {
 	if r.Agent != "" {
 		args = append(args, "--agents", r.AgentJSON, "--agent", r.Agent)
 	}
+	if r.Variant != "" {
+		args = append(args, "--effort", r.Variant)
+	}
 	if resuming {
 		args = append(args, "--resume", r.Session)
 	}
