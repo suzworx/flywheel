@@ -94,6 +94,7 @@ func lintBrief(dir, path string, list func(string) (string, error)) (LintResult,
 		res.Warnings = append(res.Warnings, fmt.Sprintf("config not read, lint defaults apply: %v", err))
 	}
 	res.Problems = append(res.Problems, kindProblems(path, header.Kind, cfg.LintKinds())...)
+	res.Problems = append(res.Problems, workshopHeaderProblems(header.Workshop, header.workshopEmpty, cfg.WorkshopNames())...)
 	lc := cfg.Lint
 	if lc == nil {
 		lc = &LintConfig{}
