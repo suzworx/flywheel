@@ -158,14 +158,18 @@ func lintBrief(dir, path string, list func(string) (string, error)) (LintResult,
 		}
 	}
 	// .claude/ owns (issue #696): the worker is resolved as Run resolves it
-	// without --worker, the default replaced by the product line's worker.
-	worker := cfg.DefaultWorker()
-	if line, ok, lerr := cfg.LineFor(header); lerr == nil && ok {
-		if lw, found := cfg.Worker(line.Worker); found {
-			worker = lw
-		}
+	// without --worker (the brief's worker:, its product line, its role); when
+	// that fails the failure is a problem and the default worker is used.
+	worker, _, werr := cfg.UnitWorker(header)
+	if werr != nil {
+		res.Problems = append(res.Problems, werr.Error())
+		worker = cfg.DefaultWorker()
 	}
 	if p := claudeDirProblem(worker, header.Owns); p != "" {
+		res.Problems = append(res.Problems, p)
+	}
+	// Model policy (roles): a build or test unit on an expensive model needs an exception.
+	if p := cfg.modelPolicyProblem(header); p != "" {
 		res.Problems = append(res.Problems, p)
 	}
 	// stage: (issue #781): an invalid line is a problem, a valid one mapping a

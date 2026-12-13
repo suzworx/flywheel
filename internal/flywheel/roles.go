@@ -75,10 +75,17 @@ func UnitRole(kind string) string {
 }
 
 // UnitWorker returns the worker a unit runs on when flywheel run gets no
-// --worker, and where it came from: its product line's worker, else the
-// worker of its role (roles.test falls back to roles.build when unset), else
-// the default worker.
+// --worker, and where it came from: the brief's worker: line, else its product
+// line's worker, else the worker of its role (roles.test falls back to
+// roles.build when unset), else the default worker.
 func (c Config) UnitWorker(h BriefHeader) (w Worker, source string, err error) {
+	if h.Worker != "" {
+		named, found := c.Worker(h.Worker)
+		if !found {
+			return Worker{}, "", fmt.Errorf("brief names worker %q, which is not in workers[]", h.Worker)
+		}
+		return named, "worker: " + h.Worker, nil
+	}
 	line, ok, err := c.LineFor(h)
 	if err != nil {
 		return Worker{}, "", fmt.Errorf("unit worker: %w", err)
@@ -98,4 +105,25 @@ func (c Config) UnitWorker(h BriefHeader) (w Worker, source string, err error) {
 		return w, "roles." + role, nil
 	}
 	return c.DefaultWorker(), "default worker", nil
+}
+
+// modelPolicyProblem is the model-policy refusal for a build or test unit that
+// would run on an expensive model: "" when the policy is off (neither roles.build
+// nor roles.test is set, so it is opt-in), when the brief has an exception:, when
+// UnitWorker fails (other checks report that) or when the worker's model is cheap.
+func (c Config) modelPolicyProblem(h BriefHeader) string {
+	_, hasBuild := c.Roles["build"]
+	_, hasTest := c.Roles["test"]
+	if (!hasBuild && !hasTest) || h.Exception != "" {
+		return ""
+	}
+	w, source, err := c.UnitWorker(h)
+	if err != nil || !c.ExpensiveModel(w.Model) {
+		return ""
+	}
+	role := UnitRole(h.Kind)
+	if _, set := c.Roles["test"]; role == "test" && !set {
+		role = "build"
+	}
+	return fmt.Sprintf("model policy: a %s unit runs on worker %s (model %s, from %s), an expensive model; staff it from roles.%s or a cheap worker, or add exception: <reason>", role, w.Name, w.Model, source, role)
 }

@@ -50,6 +50,10 @@ only what those cannot know. One task per brief. Each brief must state, in plain
   takes a comma-separated list, or one line per id; `needs: none` — or no `needs:` line — means no
   dependencies). An optional `line: <name>` puts the unit on a product line from `.flywheel/config.json`
   `lines` (otherwise the line whose `owns` cover the unit's is used).
+- **worker:** / **exception:** — `worker: <name>` staffs the unit with that configured worker when
+  `flywheel run` gets no `--worker` (ahead of its line and `roles`). With `roles.build` or
+  `roles.test` set, `flywheel lint` refuses a unit whose worker runs an expensive model
+  (`expensive_models`, default opus and fable) unless the brief says why: `exception: <reason>`.
 - **stage:** — `stage: <from> -> <to>` (repeatable, issue #781) maps a staging directory onto one
   the worker cannot write, e.g. `owns: staging/claude/` plus `stage: staging/claude/ -> .claude/`.
   To edit an existing protected file, own its staging FILE path (`owns:
