@@ -66,10 +66,11 @@ func TestDetectProfileMonorepo(t *testing.T) {
 			{"railway", "", "railway"},
 			{"docker", "app_rails", "app_rails/Dockerfile"},
 		},
-		CI:     []string{"ci.yml"},
-		Skills: []string{"claude:x"},
-		Agents: []string{"hw-builder"},
-		Docs:   []string{"AGENTS.md"},
+		Runners: []Detected{},
+		CI:      []string{"ci.yml"},
+		Skills:  []string{"claude:x"},
+		Agents:  []string{"hw-builder"},
+		Docs:    []string{"AGENTS.md"},
 	}
 	if !reflect.DeepEqual(p, want) {
 		t.Errorf("DetectProfile(monorepo) =\n%+v\nwant\n%+v", p, want)
@@ -185,5 +186,58 @@ func TestDetectProfileUnparsablePackageJSON(t *testing.T) {
 	}
 	if !reflect.DeepEqual(p.Tests, []Detected{{"vitest", "", "package.json"}}) {
 		t.Errorf("broken package.json tests = %+v, want vitest", p.Tests)
+	}
+}
+
+// TestDetectProfileRunners: each case writes its markers and wants exactly the
+// runners found, with the Dir and the first marker as evidence.
+func TestDetectProfileRunners(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		files [][2]string
+		want  []Detected
+	}{
+		{"task and uv at the root", [][2]string{{"Taskfile.yml", "version: '3'\n"}, {"uv.lock", "version = 1\n"}},
+			[]Detected{{"task", "", "Taskfile.yml"}, {"uv", "", "uv.lock"}}},
+		{"just and poetry in api", [][2]string{{"api/justfile", "check:\n"}, {"api/poetry.lock", "# lock\n"}},
+			[]Detected{{"just", "api", "api/justfile"}, {"poetry", "api", "api/poetry.lock"}}},
+		{"poetry from pyproject", [][2]string{{"pyproject.toml", "[tool.poetry]\nname = \"x\"\n"}},
+			[]Detected{{"poetry", "", "pyproject.toml"}}},
+		{"pnpm", [][2]string{{"pnpm-lock.yaml", "lockfileVersion: 9\n"}}, []Detected{{"pnpm", "", "pnpm-lock.yaml"}}},
+		{"empty repo", nil, []Detected{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			writeTree(t, root, tc.files)
+			p, err := DetectProfile(root)
+			if err != nil {
+				t.Fatalf("DetectProfile: %v", err)
+			}
+			if !reflect.DeepEqual(p.Runners, tc.want) {
+				t.Errorf("runners = %+v, want %+v", p.Runners, tc.want)
+			}
+		})
+	}
+}
+
+// TestDetectProfileEmptyRunnersJSON: an empty repo encodes runners as [], not null.
+func TestDetectProfileEmptyRunnersJSON(t *testing.T) {
+	t.Parallel()
+	p, err := DetectProfile(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := m["runners"].([]any); !ok || len(r) != 0 {
+		t.Errorf("runners in JSON = %v, want []", m["runners"])
 	}
 }
