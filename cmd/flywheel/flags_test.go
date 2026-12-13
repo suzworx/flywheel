@@ -71,6 +71,7 @@ var allFlagsFuncs = map[string]flagsAny{
 	"resume":     func() (*flag.FlagSet, any) { fs, o := resumeFlags(); return fs, o },
 	"fleet":      func() (*flag.FlagSet, any) { fs, o := fleetFlags("add"); return fs, o },
 	"unstage":    func() (*flag.FlagSet, any) { fs, o := unstageFlags(); return fs, o },
+	"toolroom":   func() (*flag.FlagSet, any) { fs, o := toolroomProfileFlags(); return fs, o },
 }
 
 // TestFleetFlagsBind checks add's --name and list/status's --json reach the
