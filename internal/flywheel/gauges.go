@@ -1034,7 +1034,8 @@ func attributeOutside(dir, task, wd string, events, fresh []Event, candidates []
 // binds nothing and is ignored: the lead declared one edit, not a permanent
 // exemption for the path (issue #258). Matching reuses ownsContains, the same
 // rule the sibling-task attribution uses. When several claims cover p, the
-// most recent one wins.
+// most recent one wins. A claim recorded with a Workdir covers p only when
+// that Workdir is wd itself, the unit's own tree (issue #362).
 func leadClaimingSession(wd string, events []Event, task, p string, reading time.Time) string {
 	return claimingSession(wd, events, p, reading, func(sess string) bool {
 		return workerSessionOf(task, events, sess)
@@ -1044,12 +1045,17 @@ func leadClaimingSession(wd string, events []Event, task, p string, reading time
 // claimingSession is leadClaimingSession with the worker guard supplied by
 // the caller: isWorker reports a session that may never count as the lead.
 // A lead_edit with a non-empty Workdir names paths in a sibling worktree
-// (claim-edit --worktree) and is skipped here: it never excuses the same
-// relative path in the tree being checked (issue #362).
+// (claim-edit --worktree) and is skipped unless that Workdir is wd itself, so
+// a sibling claim never excuses the same relative path in the tree being
+// checked (issue #362).
 func claimingSession(wd string, events []Event, p string, reading time.Time, isWorker func(sess string) bool) string {
 	sess := ""
+	own, err := filepath.Abs(wd)
 	for _, e := range events {
-		if e.Kind != "lead_edit" || e.Workdir != "" || !ownsContains(e.Owns, p) {
+		if e.Kind != "lead_edit" || !ownsContains(e.Owns, p) {
+			continue
+		}
+		if e.Workdir != "" && (err != nil || !isPathEqual(filepath.Clean(filepath.FromSlash(e.Workdir)), filepath.Clean(own))) {
 			continue
 		}
 		want, ok := e.Baseline[p]
