@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -273,6 +274,17 @@ type Event struct {
 	// inconclusive) and Note (the one-line summary).
 	Version string   `json:"version,omitempty"`
 	Checks  []string `json:"checks,omitempty"`
+	// Improvement fields: an improvement event carries its Cause (the overrun's
+	// cause), Change (the change it opens), Metric (the number it should move)
+	// and Expected (that number's target); an improvement_outcome carries
+	// Measured, its reading of Metric. Expected and Measured are numbers
+	// ParseFloat accepts. Only the improvement and improvement_outcome kinds may
+	// carry them.
+	Cause    string `json:"cause,omitempty"`
+	Change   string `json:"change,omitempty"`
+	Metric   string `json:"metric,omitempty"`
+	Expected string `json:"expected,omitempty"`
+	Measured string `json:"measured,omitempty"`
 	// Health is a health event's snapshot of the factory (issue #528); only the
 	// health kind may carry it.
 	Health *HealthSnapshot `json:"health,omitempty"`
@@ -475,6 +487,13 @@ var kinds = map[string]bool{
 	// tool_installed records a vetted tree installed at its one Paths entry:
 	// Path, SHA256 and the install dir. Task-less.
 	"tool_installed": true,
+	// improvement records one change a retro opened for the cause of an overrun:
+	// ID I-<n>, Session, Cause, Change, Metric and Expected required; Task and
+	// GoalID optional.
+	"improvement": true,
+	// improvement_outcome records a later retro's verdict on an improvement: ID
+	// the improvement, Session, Verdict kept or dropped and Measured required.
+	"improvement_outcome": true,
 }
 
 // kindList names every kind, sorted, for Validate's unknown-kind error (issue
@@ -564,6 +583,19 @@ func learningIDOK(s string) bool {
 	return true
 }
 
+// improvementIDOK reports whether s matches ^I-[0-9]+$.
+func improvementIDOK(s string) bool {
+	if len(s) < 3 || s[0] != 'I' || s[1] != '-' {
+		return false
+	}
+	for i := 2; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // isTaskChar reports whether c is allowed in a task id: ^[A-Za-z0-9._-]+$.
 func isTaskChar(c byte) bool {
 	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' ||
@@ -603,7 +635,7 @@ func attemptOK(s string) bool {
 // is a journal line that may or may not name a task (issue #409).
 func floorLevel(kind string) bool {
 	switch kind {
-	case "staffed", "lead_edit", "goal", "session_start", "session_command", "session_end", "probed", "sharded", "note", "recovered", "reanchored", "release_audited", "health", "suspended", "unsuspended", "worktree_discarded", "tool_scanned", "tool_vetted", "tool_installed":
+	case "staffed", "lead_edit", "goal", "session_start", "session_command", "session_end", "probed", "sharded", "note", "recovered", "reanchored", "release_audited", "health", "suspended", "unsuspended", "worktree_discarded", "tool_scanned", "tool_vetted", "tool_installed", "improvement", "improvement_outcome":
 		return true
 	default:
 		return false
@@ -647,6 +679,34 @@ func Validate(e Event) error {
 	}
 	if e.Kind == "retro" && (e.Session == "" || e.Note == "") {
 		return fmt.Errorf("retro event must carry a session and a note")
+	}
+	if e.Kind == "improvement" {
+		if !improvementIDOK(e.ID) {
+			return fmt.Errorf("improvement event id %q does not match ^I-[0-9]+$", e.ID)
+		}
+		if e.Session == "" || e.Cause == "" || e.Change == "" || e.Metric == "" {
+			return fmt.Errorf("improvement event must carry a session, a cause, a change and a metric")
+		}
+		if _, err := strconv.ParseFloat(e.Expected, 64); err != nil {
+			return fmt.Errorf("improvement event expected %q is not a number", e.Expected)
+		}
+		if e.Task != "" && !taskOK(e.Task) {
+			return fmt.Errorf("event task %q does not match ^[A-Za-z0-9._-]+$", e.Task)
+		}
+	}
+	if e.Kind == "improvement_outcome" {
+		if !improvementIDOK(e.ID) {
+			return fmt.Errorf("improvement_outcome event id %q does not match ^I-[0-9]+$", e.ID)
+		}
+		if e.Session == "" || (e.Verdict != "kept" && e.Verdict != "dropped") || e.Measured == "" {
+			return fmt.Errorf("improvement_outcome event must carry an improvement id, a session, a verdict of kept or dropped and a measured value")
+		}
+		if _, err := strconv.ParseFloat(e.Measured, 64); err != nil {
+			return fmt.Errorf("improvement_outcome event measured %q is not a number", e.Measured)
+		}
+	}
+	if e.Kind != "improvement" && e.Kind != "improvement_outcome" && (e.Cause != "" || e.Change != "" || e.Metric != "" || e.Expected != "" || e.Measured != "") {
+		return fmt.Errorf("event kind %q cannot carry improvement fields", e.Kind)
 	}
 	if (e.Kind == "session_start" || e.Kind == "session_end") && e.Session == "" {
 		return fmt.Errorf("%s event must carry a session", e.Kind)
