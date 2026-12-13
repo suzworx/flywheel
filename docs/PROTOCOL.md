@@ -67,6 +67,7 @@ first line stops matching `^# flywheel protocol v`.
   - [`recommitted`](#recommitted)
   - [`tool_scanned`](#tool_scanned)
   - [`tool_vetted`](#tool_vetted)
+  - [`tool_installed`](#tool_installed)
   - [`owns_checked`](#owns_checked)
   - [`inspected`](#inspected)
   - [`staffed`](#staffed)
@@ -1698,6 +1699,15 @@ working exactly as before.
   reviewer) and `note`. No task.
 - Effect: no status change. `Validate` requires all five and refuses a task. The latest
   `tool_vetted` for a key is the verdict `flywheel toolroom install` checks.
+
+### `tool_installed`
+- Written by: the CLI only, via `flywheel toolroom install <path> --as NAME [--replace]`, after
+  checking that the latest `tool_vetted` for the tree's key is `approve` and that the tree still
+  hashes to its `sha256` (rules `tool-not-approved`, `tool-rejected`,
+  `tool-changed-since-approval`, `tool-installed-exists`; exit 6, nothing recorded).
+- Carries: `path` (the source key), `sha256` (the installed tree hash) and `paths` (one entry:
+  the install dir relative to the repository, slash form). No task.
+- Effect: no status change. `Validate` requires all three and refuses a task.
 - Enforcement: config `lint.retro_required_since` (RFC 3339; `""`, the default, is off; any other
   value that does not parse fails config load naming the key). When set, a unit is due when its
   latest `landed` event (a `land_corrected` changes the commit, not the landing, so it does not

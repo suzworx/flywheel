@@ -83,6 +83,8 @@ type Config struct {
 	Gates *GatesConfig `json:"gates,omitempty"`
 	// Attest tunes flywheel attest (issue #895).
 	Attest *AttestConfig `json:"attest,omitempty"`
+	// Toolroom configures flywheel toolroom install (F5).
+	Toolroom *ToolroomConfig `json:"toolroom,omitempty"`
 	// Ledger places the event log outside the checkout (issue #464).
 	Ledger *LedgerConfig `json:"ledger,omitempty"`
 	// Roles maps a factory role (build, test, review, plan, ...) to a worker
@@ -1467,6 +1469,7 @@ func (c Config) validateLoad() error {
 			}
 		}
 	}
+	problems = append(problems, c.toolroomProblems()...)
 	for j, e := range c.GateEnvAllow() {
 		switch {
 		case strings.TrimSpace(e) == "":
