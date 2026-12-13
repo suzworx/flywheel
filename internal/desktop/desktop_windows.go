@@ -4,11 +4,11 @@ package desktop
 
 import (
 	"fmt"
-	"sync"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -240,12 +240,12 @@ func (windowsBackend) Keys(text string) error {
 
 // bitmapInfoHeader is BITMAPINFOHEADER.
 type bitmapInfoHeader struct {
-	size                      uint32
-	width, height             int32
-	planes, bitCount          uint16
-	compression, sizeImage    uint32
-	xPelsPerMeter, yPelsPerM  int32
-	clrUsed, clrImportant     uint32
+	size                     uint32
+	width, height            int32
+	planes, bitCount         uint16
+	compression, sizeImage   uint32
+	xPelsPerMeter, yPelsPerM int32
+	clrUsed, clrImportant    uint32
 }
 
 func (windowsBackend) Screenshot(path string) error {
