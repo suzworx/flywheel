@@ -64,6 +64,8 @@ into every worker's context; Claude Code reads CLAUDE.md, which imports this fil
 - `flywheel run` adds its own outcome codes for the dispatch it measured: 3 silent (no output
   within the start timeout), 4 failed (any other non-clean outcome), 7 stalled (the run file
   stopped growing for the stall timeout).
+- `flywheel deliver` adds its own codes for the delivery it drove: 3 CI failed (or timed out) on the
+  PR head, 4 the deploy command failed, 5 the smoke or production check failed.
 - Commands accept the task id before or after flags.
 - Never mutate the shared git index (use a temporary GIT_INDEX_FILE).
 - Write state files atomically (temp file + rename); the event log (.flywheel/events.jsonl) is
