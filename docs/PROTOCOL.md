@@ -1926,7 +1926,10 @@ ruleset, it cannot be bypassed locally; it needs the event log committed, and an
   instead: while `<task>` is dispatched and unlanded there, every changed path in it is attributed
   `"<worktree>: <path> -> <task>"` (issue #386). A task worktree `<L>/.flywheel/worktrees/<task>`
   of another ledger L is read against L's ledger and attributed `"<worktree>: <path> -> <task>
-  (another ledger <L>)"` while `<task>` is dispatched and unlanded there (issue #918). Once
+  (another ledger <L>)"` while `<task>` is dispatched and unlanded there (issue #918). Any other
+  sibling that the MAIN ledger's latest `dispatched` event of a task names as its `workdir`
+  (`flywheel run <task> --workdir <sibling>`) is attributed the same way, `"<worktree>: <path> ->
+  <task>"`, while that task is unlanded. Once
   `<task>` has landed, a changed path in its task worktree whose content (git blob) equals the path
   in the `tree` of the task's latest `landed` event is attributed `"<worktree>: <path> -> <task>
   (landed)"`, or `"... -> <task> (landed, another ledger <L>)"`; a landed event without a tree, a
