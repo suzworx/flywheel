@@ -27,14 +27,15 @@ type Detected struct {
 // Profile is what a repository is built from, read from file markers alone:
 // the Tool room reads it for gaps, scaffold and discover.
 type Profile struct {
-	Stacks []Detected `json:"stacks"`
-	Tests  []Detected `json:"tests"`
-	UI     []Detected `json:"ui"`
-	Deploy []Detected `json:"deploy"`
-	CI     []string   `json:"ci"`
-	Skills []string   `json:"skills"`
-	Agents []string   `json:"agents"`
-	Docs   []string   `json:"docs"`
+	Stacks  []Detected `json:"stacks"`
+	Tests   []Detected `json:"tests"`
+	UI      []Detected `json:"ui"`
+	Deploy  []Detected `json:"deploy"`
+	Runners []Detected `json:"runners"`
+	CI      []string   `json:"ci"`
+	Skills  []string   `json:"skills"`
+	Agents  []string   `json:"agents"`
+	Docs    []string   `json:"docs"`
 }
 
 // webFrameworks are the package.json dependencies that make a web UI.
@@ -56,7 +57,7 @@ func DetectProfile(root string) (Profile, error) {
 			dirs = append(dirs, name)
 		}
 	}
-	p := Profile{Stacks: []Detected{}, Tests: []Detected{}, UI: []Detected{}, Deploy: []Detected{},
+	p := Profile{Stacks: []Detected{}, Tests: []Detected{}, UI: []Detected{}, Deploy: []Detected{}, Runners: []Detected{},
 		CI: []string{}, Skills: []string{}, Agents: []string{}, Docs: []string{}}
 	for _, dir := range dirs {
 		s := &scan{root: root, dir: dir}
@@ -202,7 +203,7 @@ func (s *scan) dependsOn(want ...string) []string {
 	return out
 }
 
-// detectScope reports the stack, test, UI and deploy markers of one scope.
+// detectScope reports the stack, test, UI, deploy and runner markers of one scope.
 func (s *scan) detectScope(p *Profile) {
 	var deps []string
 	if s.exists("package.json") {
@@ -212,6 +213,7 @@ func (s *scan) detectScope(p *Profile) {
 	s.detectTests(p, deps)
 	s.detectUI(p, deps)
 	s.detectDeploy(p)
+	s.detectRunners(p)
 }
 
 // isRails reports whether the scope is a Rails app: a Gemfile beside config/application.rb.
@@ -308,6 +310,32 @@ func (s *scan) detectDeploy(p *Profile) {
 	}
 }
 
+// detectRunners adds the task runners and package managers: task, just, make,
+// uv, poetry, pnpm, yarn and npm, each named by the first marker found.
+func (s *scan) detectRunners(p *Profile) {
+	for _, m := range []struct {
+		name string
+		rels []string
+	}{
+		{"task", []string{"Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml"}},
+		{"just", []string{"justfile", "Justfile", ".justfile"}},
+		{"make", []string{"Makefile"}},
+		{"uv", []string{"uv.lock"}},
+		{"pnpm", []string{"pnpm-lock.yaml"}},
+		{"yarn", []string{"yarn.lock"}},
+		{"npm", []string{"package-lock.json"}},
+	} {
+		if rels := s.existing(m.rels...); len(rels) > 0 {
+			s.add(&p.Runners, m.name, rels[0])
+		}
+	}
+	if rels := s.existing("poetry.lock"); len(rels) > 0 {
+		s.add(&p.Runners, "poetry", rels[0])
+	} else if rel, ok := s.mentionedIn("[tool.poetry]", s.existing("pyproject.toml")); ok {
+		s.add(&p.Runners, "poetry", rel)
+	}
+}
+
 // detectRepoFiles reads the root-only lists: CI workflows, skills and agents
 // under the agent tools' directories, and the root docs.
 func (s *scan) detectRepoFiles(p *Profile) {
@@ -336,7 +364,7 @@ func sortProfile(p *Profile) {
 	byDirName := func(a, b Detected) int {
 		return cmp.Or(strings.Compare(a.Dir, b.Dir), strings.Compare(a.Name, b.Name))
 	}
-	for _, list := range []*[]Detected{&p.Stacks, &p.Tests, &p.UI, &p.Deploy} {
+	for _, list := range []*[]Detected{&p.Stacks, &p.Tests, &p.UI, &p.Deploy, &p.Runners} {
 		slices.SortFunc(*list, byDirName)
 	}
 	for _, list := range []*[]string{&p.CI, &p.Skills, &p.Agents, &p.Docs} {

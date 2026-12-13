@@ -17,6 +17,7 @@ stacks: python+fastapi (agent), rails (app_rails)
 tests: pytest (agent), minitest (app_rails), playwright (e2e)
 ui: rails-views (app_rails)
 deploy: railway (root), docker (app_rails)
+runners: uv (agent)
 ci: ci.yml
 skills: claude:x
 agents: hw-builder
@@ -61,6 +62,12 @@ The evidence recorded for a detection is the first marker path that matched, rep
 | deploy | `vercel` | `vercel.json` |
 | deploy | `fly` | `fly.toml` |
 | deploy | `procfile` | `Procfile` |
+| runners | `task` | `Taskfile.yml`, `Taskfile.yaml`, `taskfile.yml` or `taskfile.yaml` |
+| runners | `just` | `justfile`, `Justfile` or `.justfile` |
+| runners | `make` | `Makefile` |
+| runners | `uv` | `uv.lock` |
+| runners | `poetry` | `poetry.lock`, or a `pyproject.toml` that has a `[tool.poetry]` table |
+| runners | `pnpm`, `yarn`, `npm` | `pnpm-lock.yaml`, `yarn.lock`, `package-lock.json` |
 | ci | file names | `.github/workflows/*.yml` and `*.yaml` (root only) |
 | skills | `claude:<name>`, `opencode:<name>` | directory names under `.claude/skills/` and `.opencode/skills/` (root only) |
 | agents | file names | `.claude/agents/*.md`, without the `.md` (root only) |
@@ -68,7 +75,7 @@ The evidence recorded for a detection is the first marker path that matched, rep
 
 ## profile.json
 
-Each of `stacks`, `tests`, `ui` and `deploy` is a list of detections; `ci`, `skills`, `agents` and `docs` are lists of names.
+Each of `stacks`, `tests`, `ui`, `deploy` and `runners` is a list of detections; `ci`, `skills`, `agents` and `docs` are lists of names.
 A detection has `name`, `dir` (`""` for the root) and `evidence`.
 An empty category is `[]`, never `null`.
 
@@ -90,6 +97,9 @@ An empty category is `[]`, never `null`.
   "deploy": [
     { "name": "railway", "dir": "", "evidence": "railway" },
     { "name": "docker", "dir": "app_rails", "evidence": "app_rails/Dockerfile" }
+  ],
+  "runners": [
+    { "name": "uv", "dir": "agent", "evidence": "agent/uv.lock" }
   ],
   "ci": ["ci.yml"],
   "skills": ["claude:x"],

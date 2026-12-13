@@ -135,6 +135,7 @@ func profileLines(p flywheel.Profile) []string {
 		"tests: " + detectedLine(p.Tests),
 		"ui: " + detectedLine(p.UI),
 		"deploy: " + detectedLine(p.Deploy),
+		"runners: " + detectedLine(p.Runners),
 		"ci: " + namesLine(p.CI),
 		"skills: " + namesLine(p.Skills),
 		"agents: " + namesLine(p.Agents),
