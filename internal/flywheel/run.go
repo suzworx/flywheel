@@ -233,8 +233,9 @@ func Run(dir string, o RunOptions) (res Result, err error) {
 	// The line's worker staffs the unit unless --worker was given; the line
 	// is recorded on the dispatch either way.
 	var usedLine string
-	if h, ok := lineHeader(dir, o); ok {
-		line, lineFound, lineErr := cfg.LineFor(h)
+	hdr, hdrOK := lineHeader(dir, o)
+	if hdrOK {
+		line, lineFound, lineErr := cfg.LineFor(hdr)
 		if lineErr != nil {
 			return Result{}, lineErr
 		}
@@ -247,6 +248,19 @@ func Run(dir string, o RunOptions) (res Result, err error) {
 				}
 				worker = lw
 			}
+		}
+	}
+	// The brief's worker: line (over its product line), or without a line its
+	// role's worker, staffs the unit unless --worker was given (UnitWorker, the
+	// order lint checks; the default is kept).
+	if o.Worker == "" && hdrOK && (usedLine == "" || hdr.Worker != "") {
+		uw, source, uerr := cfg.UnitWorker(hdr)
+		if uerr != nil {
+			return Result{}, uerr
+		}
+		if source != "default worker" {
+			worker = uw
+			progress(o.Progress, fmt.Sprintf("%s runs on worker %s (%s)", o.Task, uw.Name, source))
 		}
 	}
 	// A resume or a correction without --worker stays on the worker that
