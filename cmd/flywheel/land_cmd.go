@@ -44,7 +44,7 @@ func landFlags() (*flag.FlagSet, *landOptions) {
 	fs.BoolVar(&o.byLead, "by-lead", false, "record this landing as lead-implemented (requires --reason)")
 	fs.StringVar(&o.reason, "reason", "", "why the lead implemented this unit directly (requires --by-lead), or why the landing is corrected (with --correct)")
 	fs.StringVar(&o.exception, "exception", "", "land a unit that is not passed on a recorded exception: the evidence the lead verified by hand (requires --session)")
-	fs.StringVar(&o.session, "session", "", "the lead session recording the exception (requires --exception) or the correction (with --correct)")
+	fs.StringVar(&o.session, "session", "", "the lead session recording the landing (with --commit; a worker session refuses T4), the exception (with --exception) or the correction (with --correct)")
 	fs.StringVar(&o.allowUntriaged, "allow-untriaged", "", "land although the task has untriaged signals, recording this reason (rule T9)")
 	fs.BoolVar(&o.merge, "merge", false, "land a passed unit from its worktree through the local queue: rebase onto the integration branch, re-run the gates, fast-forward")
 	fs.StringVar(&o.onto, "onto", "", "integration branch (default: the branch checked out in --dir)")
@@ -55,7 +55,7 @@ func landFlags() (*flag.FlagSet, *landOptions) {
 }
 
 // landUsageLine is the flywheel land usage, shared by help and errors.
-const landUsageLine = "flywheel land <task>|--group <goal|tasks:a,b>|--pr N --session S [--merge [--onto BRANCH]] [--commit <sha> [--by-lead --reason TEXT] [--exception TEXT --session S] [--allow-untriaged REASON]] [--correct <sha> --reason TEXT --session S] [--note TEXT] [--dir DIR]"
+const landUsageLine = "flywheel land <task>|--group <goal|tasks:a,b>|--pr N --session S [--merge [--onto BRANCH]] [--commit <sha> [--session S] [--by-lead --reason TEXT] [--exception TEXT --session S] [--allow-untriaged REASON]] [--correct <sha> --reason TEXT --session S] [--note TEXT] [--dir DIR]"
 
 // landUsage prints the flywheel land usage line.
 func landUsage(w io.Writer) {
@@ -158,11 +158,6 @@ func runLand(args []string) {
 	}
 	if o.exception != "" && o.session == "" {
 		fmt.Fprintf(os.Stderr, "flywheel land: --exception requires --session\n")
-		landUsage(os.Stderr)
-		os.Exit(2)
-	}
-	if o.session != "" && o.exception == "" {
-		fmt.Fprintf(os.Stderr, "flywheel land: --session requires --exception\n")
 		landUsage(os.Stderr)
 		os.Exit(2)
 	}

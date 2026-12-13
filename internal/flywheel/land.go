@@ -41,8 +41,10 @@ func CommitOK(s string) bool {
 // kept first and the reason appended after "; " (issue #198).
 //
 // An exception must carry evidence (the exception string) and a lead session;
-// it must not come from a worker session. If exception is non-empty but
-// the conditions are not met, a RuleRefusal or plain error is returned.
+// it must not come from a worker session. A plain landing records session on
+// the landed event, and a worker session refuses it (rule T4) the same way.
+// If exception is non-empty but the conditions are not met, a RuleRefusal or
+// plain error is returned.
 func LandTaskWithException(dir, task, commit, note string, leadImplemented bool, reason, exception, session, allowUntriaged string) error {
 	return landTask(dir, task, commit, note, leadImplemented, reason, exception, session, allowUntriaged, nil)
 }
@@ -62,7 +64,8 @@ func landTask(dir, task, commit, note string, leadImplemented bool, reason, exce
 }
 
 // landTaskGroup is landTask whose landed event carries group (GroupTask of
-// the group the task lands under, issue #775), or no group when "".
+// the group the task lands under, issue #775), or no group when "", and
+// session (the lead session recording the landing, or "" when none).
 func landTaskGroup(dir, task, commit, note string, leadImplemented bool, reason, exception, session, allowUntriaged string, advance landAdvance, group string) error {
 	if dir == "" {
 		dir = "."
@@ -127,7 +130,11 @@ func landTaskGroup(dir, task, commit, note string, leadImplemented bool, reason,
 	}
 
 	if exception == "" {
-		// Normal landing: require passed status and T7 audit gating
+		// Normal landing: a recorded session must be the lead's, not a worker's
+		// (rule T4), then require passed status and T7 audit gating
+		if session != "" && workerSessions(events, task)[session] {
+			return &RuleRefusal{Rule: "T4", Fix: fmt.Sprintf("session %q is a worker session for %s; a landing is recorded by the lead", session, task)}
+		}
 		if status != "passed" {
 			return &RuleRefusal{Rule: "T5", Fix: fmt.Sprintf("task %s is not passed (status %q); land only after a passing inspection: flywheel inspect %s --verdict pass --session <session>", task, status, task)}
 		}
@@ -226,7 +233,7 @@ func landTaskGroup(dir, task, commit, note string, leadImplemented bool, reason,
 	// An exception, allow_untriaged, and the landing it permits are appended in one write
 	// (AppendEvents): a failure can never leave events without their
 	// landing for a later landing to reuse.
-	batch := []Event{{Task: task, Kind: "landed", Commit: commit, Tree: tree, Note: note, LeadImplemented: leadImplemented, Group: group}}
+	batch := []Event{{Task: task, Kind: "landed", Commit: commit, Tree: tree, Note: note, LeadImplemented: leadImplemented, Group: group, Session: session}}
 	if len(mine) > 0 && allowUntriaged != "" {
 		batch = append([]Event{{Task: task, Kind: "allow_untriaged", Commit: commit, Note: allowUntriaged, Signals: signalList(mine)}}, batch...)
 	}
