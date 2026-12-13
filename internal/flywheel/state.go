@@ -328,6 +328,12 @@ func statusStep(e Event, status string, cur map[string]string, disp map[string]b
 	if e.Kind == "gate_probed" {
 		return status, stepIgnored // a pre-dispatch probe (issue #544) may precede planned and changes no state
 	}
+	switch e.Kind {
+	case "transferred", "skipped", "escape":
+		// Workshop records move items, never a unit's status, and must not
+		// create a task entry for an item id (docs/design/workshops.md).
+		return status, stepIgnored
+	}
 	if staleKinds[e.Kind] && e.Attempt != "" && disp[e.Task] && e.Attempt != cur[e.Task] {
 		return status, stepStale
 	}
