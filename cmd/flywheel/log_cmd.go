@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io"
@@ -44,6 +46,12 @@ type logOptions struct {
 	// reanchor and force drive flywheel log --reanchor (issue #436).
 	reanchor bool
 	force    bool
+	// Workshop flags (docs/design/workshops.md): transferred, skipped and
+	// escape events.
+	from     string
+	to       string
+	workshop string
+	artifact string
 }
 
 // logFlags defines log's flags once, so help and run share them.
@@ -71,6 +79,10 @@ func logFlags() (*flag.FlagSet, *logOptions) {
 	fs.BoolVar(&o.shard, "shard", false, "switch this repository's event log to per-task shards under .flywheel/events/ (one-way)")
 	fs.BoolVar(&o.reanchor, "reanchor", false, "acknowledge the log chain's first unacknowledged break with an appended reanchored event (requires --note)")
 	fs.BoolVar(&o.force, "force", false, "with --reanchor: acknowledge a break that classifies as removed (a possible real edit or deletion)")
+	fs.StringVar(&o.from, "from", "", "with --kind transferred: the workshop the item leaves (empty on its first transfer); with --kind escape: the workshop that found the defect")
+	fs.StringVar(&o.to, "to", "", "with --kind transferred: the workshop the item enters")
+	fs.StringVar(&o.workshop, "workshop", "", "with --kind skipped or escape: the workshop skipped, or the one that should have caught the defect")
+	fs.StringVar(&o.artifact, "artifact", "", "with --kind transferred: the handed-over file, recorded with its sha256")
 	return fs, o
 }
 
@@ -94,6 +106,10 @@ func logShardConflicts(o *logOptions) error {
 		{"--base", o.base},
 		{"--verdict", o.verdict},
 		{"--attempt", o.attempt},
+		{"--from", o.from},
+		{"--to", o.to},
+		{"--workshop", o.workshop},
+		{"--artifact", o.artifact},
 	}
 	for _, c := range conflicting {
 		if c.val != "" {
@@ -233,8 +249,16 @@ func appendChecked(dir string, e flywheel.Event) error {
 		return appendAmended(dir, e)
 	case "withdrawn":
 		return flywheel.AppendWithdrawnEvent(dir, e)
+	case "transferred", "skipped", "escape":
+		return flywheel.AppendWorkshopEvent(dir, e)
 	}
 	return flywheel.AppendEvent(dir, e)
+}
+
+// isWorkshopKind reports whether kind is a workshop event kind
+// (docs/design/workshops.md), each of which names its item with --task.
+func isWorkshopKind(kind string) bool {
+	return kind == "transferred" || kind == "skipped" || kind == "escape"
 }
 
 // appendAmended appends one amended event: an acknowledgement (it names an
@@ -393,6 +417,22 @@ func runLog(args []string) {
 	case o.kind == "note" && o.note == "":
 		// A note is a journal line (issue #409): the text is the whole event.
 		logFlagError(fs, args, "--kind note requires --note <text>", logWithout("note"), `--note "<text>"`)
+	case isWorkshopKind(o.kind) && o.task == "":
+		logFlagError(fs, args, "--kind "+o.kind+" requires --task <id>", nil, "--task <id>")
+	case o.kind == "transferred" && o.to == "":
+		logFlagError(fs, args, "--kind transferred requires --to <workshop>", nil, "--to <workshop>")
+	case (o.kind == "skipped" || o.kind == "escape") && o.workshop == "":
+		logFlagError(fs, args, "--kind "+o.kind+" requires --workshop <name>", nil, "--workshop <name>")
+	case (o.kind == "skipped" || o.kind == "escape") && strings.TrimSpace(o.note) == "":
+		logFlagError(fs, args, "--kind "+o.kind+" requires --note <reason>", logWithout("note"), `--note "<reason>"`)
+	case o.kind == "skipped" && o.session == "":
+		logFlagError(fs, args, "--kind skipped requires --session <lead>", nil, "--session <lead>")
+	case (o.to != "" || o.artifact != "") && o.kind != "transferred":
+		logFlagError(fs, args, "--to and --artifact apply to --kind transferred only", logWithout("to", "artifact"), "")
+	case o.workshop != "" && o.kind != "skipped" && o.kind != "escape":
+		logFlagError(fs, args, "--workshop applies to --kind skipped or escape only", logWithout("workshop"), "")
+	case o.from != "" && o.kind != "transferred" && o.kind != "escape":
+		logFlagError(fs, args, "--from applies to --kind transferred or escape only", logWithout("from"), "")
 	case o.base != "" && o.kind != "rebased":
 		logFlagError(fs, args, "--base applies to --kind rebased only", logWithout("base"), "")
 	case o.kind == "rebased" && o.task == "":
@@ -489,6 +529,22 @@ func runLog(args []string) {
 	e.Note = o.note
 	e.GoalID = o.goal
 	e.Base = o.base
+	e.From, e.To, e.Workshop = o.from, o.to, o.workshop
+	if o.artifact != "" {
+		// The handed-over file is read relative to --dir unless absolute; the
+		// event keeps the path as given and the sha256 of the file's bytes.
+		full := o.artifact
+		if !filepath.IsAbs(full) {
+			full = filepath.Join(o.dir, full)
+		}
+		b, err := os.ReadFile(full)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "flywheel log: %v\n", err)
+			os.Exit(1)
+		}
+		sum := sha256.Sum256(b)
+		e.Path, e.SHA256 = o.artifact, hex.EncodeToString(sum[:])
+	}
 	if o.rc != "" {
 		v, err := strconv.ParseInt(o.rc, 10, strconv.IntSize)
 		if err != nil {
