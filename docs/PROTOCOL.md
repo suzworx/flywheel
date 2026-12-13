@@ -65,6 +65,8 @@ first line stops matching `^# flywheel protocol v`.
   - [`worktree_discarded`](#worktree_discarded)
   - [`retro`](#retro)
   - [`recommitted`](#recommitted)
+  - [`tool_scanned`](#tool_scanned)
+  - [`tool_vetted`](#tool_vetted)
   - [`owns_checked`](#owns_checked)
   - [`inspected`](#inspected)
   - [`staffed`](#staffed)
@@ -1679,6 +1681,23 @@ working exactly as before.
   `uncommitted` (the changed paths still outside owns) and `note`.
 - Effect: no status change. `Validate` requires a task and a `session`. Validate's owns check
   reads this event's `uncommitted` as it reads a `finished` event's: the latest of the two wins.
+
+### `tool_scanned`
+- Written by: the CLI only, via `flywheel toolroom vet <path> [--dir DIR]` when `DIR` holds a
+  `.flywheel/` directory (the Tool room, [docs/toolroom.md](toolroom.md)).
+- Carries: `path` (the tree's key: its path relative to `DIR` when inside it, else its absolute
+  path with forward slashes) and `sha256` (the tree hash the report showed). No task.
+- Effect: no status change. `Validate` requires `path` and `sha256` and refuses a task.
+
+### `tool_vetted`
+- Written by: the CLI only, via `flywheel toolroom approve <path> --verdict approve|reject
+  --session S --note TEXT`, after hashing the tree again: refused with rule `tool-not-vetted` (no
+  `tool_scanned` for its key) or `tool-changed-since-vet` (the hash differs from the latest
+  `tool_scanned`), exit 6, recording nothing.
+- Carries: `path` (the key), `sha256`, `verdict` (`approve` or `reject`), `session` (the
+  reviewer) and `note`. No task.
+- Effect: no status change. `Validate` requires all five and refuses a task. The latest
+  `tool_vetted` for a key is the verdict `flywheel toolroom install` checks.
 - Enforcement: config `lint.retro_required_since` (RFC 3339; `""`, the default, is off; any other
   value that does not parse fails config load naming the key). When set, a unit is due when its
   latest `landed` event (a `land_corrected` changes the commit, not the landing, so it does not

@@ -113,7 +113,7 @@ The file is written to `.flywheel/toolroom/profile.json` under `--dir`, and it i
 ## Vetting
 
 ```
-flywheel toolroom vet <path> [--json]
+flywheel toolroom vet <path> [--json] [--dir DIR]
 ```
 
 `vet` lists the regular files under `<path>`, hashes the tree and flags what the rules find.
@@ -131,6 +131,7 @@ scripts/run.sh:0 executable: executable file
 ```
 
 - `--json` prints the report as indented JSON: `path`, `sha256`, `files` (`path`, `size`, `exec`) and `findings` (`file`, `line`, `rule`, `text`).
+- When `--dir` (default `.`) holds a `.flywheel/` directory, vet records a `tool_scanned` event with the tree's key and hash, so `approve` can check the reviewer read these exact bytes. Without one it records nothing.
 - Exit codes: 0 the report printed (findings are information, not failure), 1 error (a missing path, or a symlink in the tree), 2 usage.
 
 ### The tree hash
@@ -162,3 +163,20 @@ Matching is case-insensitive.
 A text file is scanned when it is at most 1 MiB and has no NUL byte in its first 8 KiB; other files are not scanned.
 A finding's text is the trimmed line, at most 160 characters.
 Findings are sorted by file, line and rule.
+
+## Approving
+
+```
+flywheel toolroom approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR]
+```
+
+`approve` records the reviewer's verdict on the exact tree that was vetted, as a `tool_vetted` event: the tree's key, its hash, the verdict, the reviewer's session and the note (why the tool is wanted, rule R5, and what the review found).
+It hashes the tree again and refuses (exit 6) when:
+
+- `tool-not-vetted`: no `toolroom vet` of that path is recorded; vet it and read the report first.
+- `tool-changed-since-vet`: the tree's hash differs from its latest vet; any byte changed after the report needs a new vet and a new review.
+
+A tree's key is its path relative to `--dir` when it is inside it, else its absolute path with forward slashes, so one tree has one key however it is named.
+A `reject` verdict is recorded the same way; `install` refuses a tree whose latest verdict is `reject`.
+On success it prints `tool_vetted <verdict> <sha256> <path>`.
+Exit codes: 0 recorded, 1 error, 2 usage (no path, a missing flag, a verdict other than approve or reject), 6 refused.
