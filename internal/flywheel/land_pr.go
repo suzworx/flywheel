@@ -25,6 +25,7 @@ type PRView struct {
 		MessageBody     string `json:"messageBody"`
 	} `json:"commits"`
 	StatusCheckRollup []PRCheck `json:"statusCheckRollup"`
+	HeadRefName       string    `json:"headRefName"`
 }
 
 // PRCheck is one statusCheckRollup entry: a CheckRun (name, status,
@@ -55,7 +56,7 @@ type PRLandResult struct {
 }
 
 // prViewFields are the fields LandPR asks gh for.
-const prViewFields = "number,url,state,mergeCommit,commits,statusCheckRollup"
+const prViewFields = "number,url,state,mergeCommit,commits,statusCheckRollup,headRefName"
 
 // ghPRView runs `gh pr view <n> --json ...` in dir; tests replace it.
 var ghPRView = func(dir string, n int) ([]byte, error) {
@@ -114,7 +115,8 @@ func failingChecks(rollup []PRCheck) []string {
 var prTrailer = regexp.MustCompile(`^Flywheel-Task:\s*([A-Za-z0-9._-]+)\s*$`)
 
 // prUnits returns the Flywheel-Task trailer values of the PR's commits,
-// de-duplicated, in first appearance order.
+// de-duplicated, in first appearance order; LandPR falls back to the head
+// branch fw/<task> when there are none.
 func prUnits(v PRView) []string {
 	seen := map[string]bool{}
 	var units []string
@@ -130,13 +132,25 @@ func prUnits(v PRView) []string {
 	return units
 }
 
+// hasPlanned reports whether the log holds a planned event for task.
+func hasPlanned(events []Event, task string) bool {
+	for _, e := range events {
+		if e.Task == task && e.Kind == "planned" {
+			return true
+		}
+	}
+	return false
+}
+
 // LandPR lands every unit a merged, CI-green PR names in its Flywheel-Task
 // trailers on the PR's merge commit (issue #831): for each unit it attests
 // the merge commit with the PR url as evidence (scoped to the PR's units,
 // since a squash holds all their paths), inspects that commit as a pass and
-// lands it. Only a missing session, an unreadable PR, a PR that is not merged
-// and green, a PR naming no unit or a merge commit that does not resolve
-// locally return an error; each unit's outcome is in the result.
+// lands it. A PR whose commits carry no trailer names its one unit by its
+// head branch fw/<task> when that task has a planned event. Only a missing
+// session, an unreadable PR, a PR that is not merged and green, a PR naming
+// no unit or a merge commit that does not resolve locally return an error;
+// each unit's outcome is in the result.
 func LandPR(dir string, n int, session, note string) (PRLandResult, error) {
 	if dir == "" {
 		dir = "."
@@ -168,18 +182,27 @@ func LandPR(dir string, n int, session, note string) (PRLandResult, error) {
 	if bad := failingChecks(v.StatusCheckRollup); len(bad) > 0 {
 		return res, &RuleRefusal{Rule: "pr-evidence", Fix: fmt.Sprintf("PR #%d has checks that did not succeed: %s; land only a PR whose every check passed", n, strings.Join(bad, ", "))}
 	}
+	events, err := ReadEvents(dir)
+	if err != nil {
+		return res, err
+	}
 	units := prUnits(v)
+	if len(units) == 0 && strings.HasPrefix(v.HeadRefName, "fw/") {
+		if task := strings.TrimPrefix(v.HeadRefName, "fw/"); TaskIDOK(task) && hasPlanned(events, task) {
+			units = []string{task}
+		}
+	}
 	if len(units) == 0 {
-		return res, &RuleRefusal{Rule: "pr-evidence", Fix: fmt.Sprintf("PR #%d has no Flywheel-Task trailer in its commits; land its units one by one with flywheel attest, inspect --commit and land --commit", n)}
+		fix := fmt.Sprintf("PR #%d has no Flywheel-Task trailer in its commits; land its units one by one with flywheel attest, inspect --commit and land --commit", n)
+		if v.HeadRefName != "" {
+			fix = fmt.Sprintf("PR #%d has no Flywheel-Task trailer in its commits and its head branch %q names no planned task (fw/<task>); land its units one by one with flywheel attest, inspect --commit and land --commit", n, v.HeadRefName)
+		}
+		return res, &RuleRefusal{Rule: "pr-evidence", Fix: fix}
 	}
 	if _, err := landedTree(dir, res.MergeSHA); errors.Is(err, errCommitNotFound) {
 		return res, &InconclusiveError{Fix: fmt.Sprintf("merge commit %s of PR #%d does not resolve in this repository; fetch the integration branch, then land again", short7(res.MergeSHA), n)}
 	} else if err != nil {
 		return res, fmt.Errorf("land --pr %d: tree of merge commit %s: %w", n, short7(res.MergeSHA), err)
-	}
-	events, err := ReadEvents(dir)
-	if err != nil {
-		return res, err
 	}
 	inspectNote := fmt.Sprintf("landed from PR #%d", n)
 	if note != "" {
@@ -194,14 +217,7 @@ func LandPR(dir string, n int, session, note string) (PRLandResult, error) {
 // landPRUnit attests, inspects and lands one unit of a PR on its merge
 // commit; any step's error stops that unit only.
 func landPRUnit(dir string, events []Event, task, sha, url, session, inspectNote, note string, units []string) PRUnitOutcome {
-	planned := false
-	for _, e := range events {
-		if e.Task == task && e.Kind == "planned" {
-			planned = true
-			break
-		}
-	}
-	if !planned {
+	if !hasPlanned(events, task) {
 		return PRUnitOutcome{Task: task, Outcome: "refused", Detail: "unknown task: no planned event in the log"}
 	}
 	if landed, _, _ := landedCommit(events, task); landed == sha {

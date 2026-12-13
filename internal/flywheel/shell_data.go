@@ -58,7 +58,20 @@ func ShellWorkshopOf(stage string) string {
 // ShellData. Workshops: Planning, Build, QC, Delivery, counted over Floor.Units with
 // ShellWorkshopOf; Delivery counts only landed units with LastAge < 86400 (landed today).
 func ShellFetch(dir string, now time.Time) (ShellData, error) {
+	return ShellFetcher(dir)(now)
+}
+
+// ShellFetcher is ShellFetch with one Watcher kept across calls, so each call reads only the
+// ledger bytes appended since the last one (the live shell refetches every tick).
+func ShellFetcher(dir string) func(now time.Time) (ShellData, error) {
 	w := NewWatcher()
+	return func(now time.Time) (ShellData, error) {
+		return shellRead(&w, dir, now)
+	}
+}
+
+// shellRead is one ShellFetch of dir at now through w.
+func shellRead(w *Watcher, dir string, now time.Time) (ShellData, error) {
 	fl, err := w.Refresh(dir, now)
 	if err != nil {
 		return ShellData{}, fmt.Errorf("shell data %s: %w", dir, err)

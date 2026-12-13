@@ -1,0 +1,20 @@
+* flywheel · demo · v0.86.0 · working 1~
+ 1   2  [3 Log]  4   5
+┏━[3] Log━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃12:01 planned t1                      ┃
+┃12:02 dispatched t1 attempt 1         ┃
+┃12:03 planned t2                      ┃
+┃needs you: t1 is inspecting · y act ·~┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┃                                      ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+1-5 panes · tab next · : command · / fi~

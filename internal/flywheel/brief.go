@@ -15,7 +15,8 @@ var envNameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // BriefHeader is the parsed key: value block at the top of a brief file, plus
 // the SHA-256 of the whole file. Keys: owns, needs, needs-state, gate,
 // live-gate, observe (a check only a person can make, issue #842), exclusive,
-// review, line, kind, workshop, stage (`stage: <from> -> <to>`, repeatable, issue #781).
+// review, line, kind, workshop, stage (`stage: <from> -> <to>`, repeatable,
+// issue #781), worker and exception.
 type BriefHeader struct {
 	Owns []string // comma-separated, annotations stripped, "none" and "-" dropped
 	// OwnsNone is true when the header has an owns line and every entry on
@@ -115,8 +116,15 @@ type BriefHeader struct {
 	// flywheel lint reports them.
 	agentEmpty    bool
 	agentRepeated bool
-	Review        []string
-	Line          string `json:",omitempty"`
+	// Worker is the `worker: <name>` line, trimmed, the last one winning: the
+	// worker this unit runs on when flywheel run gets no --worker (roles.go
+	// UnitWorker, modelPolicyProblem).
+	Worker string `json:",omitempty"`
+	// Exception is the `exception: <reason>` line, trimmed, the last one
+	// winning: why this build or test unit may run on an expensive model.
+	Exception string `json:",omitempty"`
+	Review    []string
+	Line      string `json:",omitempty"`
 	// Kind is the task's kind of work, the `kind:` line trimmed and
 	// lowercased, the last one winning (issue #475): routing scores models per
 	// kind. flywheel lint checks it against lint.kinds.
@@ -320,6 +328,12 @@ func ParseBriefHeaderBytes(b []byte) (BriefHeader, error) {
 					h.Resources = append(h.Resources, e)
 				}
 			}
+		case "worker":
+			// The worker a unit runs on without --worker, the last line winning.
+			h.Worker = val
+		case "exception":
+			// Why a build or test unit may run on an expensive model, the last line winning.
+			h.Exception = val
 		case "fail-match":
 			// The failing-test lines of the vs-base gates (issue #788).
 			h.FailMatch = val
