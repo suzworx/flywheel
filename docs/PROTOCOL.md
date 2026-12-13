@@ -46,6 +46,9 @@ first line stops matching `^# flywheel protocol v`.
   - [`blocked`](#blocked)
   - [`lost`](#lost)
   - [`withdrawn`](#withdrawn)
+  - [`transferred`](#transferred)
+  - [`skipped`](#skipped)
+  - [`escape`](#escape)
   - [`rebased`](#rebased)
   - [`recovered`](#recovered)
   - [`landed`](#landed)
@@ -958,6 +961,34 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   is terminal like `landed` and `lost`: station `scrap`, floor stage `withdrawn`, never offered by
   `flywheel next`, and it holds no owns or exclusive claims. A later `planned` event revives the id.
 - Verify: rule `W1` (section 2).
+
+### `transferred`
+- Written by: the lead, via `flywheel log --task <item> --kind transferred --to <workshop> [--from <workshop>] [--artifact <file>] [--note TEXT] [--session S]`
+  ([workshops](design/workshops.md), rule W1). The item is a goal id or a task id. `--artifact`
+  records the handed-over file's path and its sha256.
+- Carries: `task` (the item), `to`, `from` (empty on the item's first transfer), optionally
+  `path` and `sha256` (the artifact), `note`, `session`.
+- Refusals: with `workshops` configured, a `from` or `to` that names no configured workshop exits 1;
+  a transfer whose `from` is not the item's current workshop (the `to` of its latest `transferred`
+  event) exits 6, rule `transfer` (the design's W1). An item's first transfer accepts any `from`.
+  The same checks hold for a `--json` line; both run under the dispatch lock.
+- Effect: none on any unit's status (`Derive` ignores the kind, and an item id never becomes a
+  task); the factory view places the item at its current workshop.
+
+### `skipped`
+- Written by: the lead, via `flywheel log --task <item> --kind skipped --workshop <name> --note "<reason>" --session S`
+  (rule W2): a workshop the item does not need, with the reason. `--note` and `--session` are
+  required (exit 2 without them).
+- Carries: `task`, `workshop`, `note`, `session`. A configured `workshops` list refuses another
+  name (exit 1). Changes no status.
+
+### `escape`
+- Written by: the lead, via `flywheel log --task <item> --kind escape --workshop <name> --note "<defect>" [--from <workshop>]`
+  (rule W5): a defect found downstream of the workshop whose gauges should have caught it;
+  `--from` names the workshop that found it.
+- Carries: `task`, `workshop` (the one that let it through), `note`, optionally `from`. A configured
+  `workshops` list refuses another name (exit 1). Changes no status; the factory view counts
+  escapes per workshop.
 
 ### `rebased`
 - Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
@@ -1945,7 +1976,10 @@ ruleset, it cannot be bypassed locally; it needs the event log committed, and an
   instead: while `<task>` is dispatched and unlanded there, every changed path in it is attributed
   `"<worktree>: <path> -> <task>"` (issue #386). A task worktree `<L>/.flywheel/worktrees/<task>`
   of another ledger L is read against L's ledger and attributed `"<worktree>: <path> -> <task>
-  (another ledger <L>)"` while `<task>` is dispatched and unlanded there (issue #918). Once
+  (another ledger <L>)"` while `<task>` is dispatched and unlanded there (issue #918). Any other
+  sibling that the MAIN ledger's latest `dispatched` event of a task names as its `workdir`
+  (`flywheel run <task> --workdir <sibling>`) is attributed the same way, `"<worktree>: <path> ->
+  <task>"`, while that task is unlanded. Once
   `<task>` has landed, a changed path in its task worktree whose content (git blob) equals the path
   in the `tree` of the task's latest `landed` event is attributed `"<worktree>: <path> -> <task>
   (landed)"`, or `"... -> <task> (landed, another ledger <L>)"`; a landed event without a tree, a
@@ -2147,7 +2181,7 @@ Verify's T8 is the only persona check in the code, and it covers exactly three k
 - Every other kind (`planned`, `dispatched`, `started`, `worker_plan`, `no-plan`, `finished`,
   `report`, `reviewed`, `blocked`, `lost`, `withdrawn`, `landed`, `amended`, `staffed`, `goal`)
   carries no persona restriction in `ruleT8`; `withdrawn` is the lead's, through `flywheel log`;
-  `ci_failed` is written by `flywheel ship`'s `ci` step or the lead's `flywheel log --kind
+  `transferred`, `skipped` (session required) and `escape` are the lead's, through `flywheel log`; `ci_failed` is written by `flywheel ship`'s `ci` step or the lead's `flywheel log --kind
   ci_failed` (issue #776). In practice most of them are written only by a specific CLI
   command (`dispatched`/`started`/`worker_plan`/`no-plan`/`finished`/`report`/`worktree_setup` only by `flywheel
   run`; `landed` only by `flywheel land`; `blocked`/`lost` only by `flywheel controller`;
