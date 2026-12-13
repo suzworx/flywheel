@@ -180,3 +180,22 @@ A tree's key is its path relative to `--dir` when it is inside it, else its abso
 A `reject` verdict is recorded the same way; `install` refuses a tree whose latest verdict is `reject`.
 On success it prints `tool_vetted <verdict> <sha256> <path>`.
 Exit codes: 0 recorded, 1 error, 2 usage (no path, a missing flag, a verdict other than approve or reject), 6 refused.
+
+## Installing
+
+```
+flywheel toolroom install <path> --as NAME [--replace] [--dir DIR]
+```
+
+`install` copies an approved tree into `.flywheel/toolroom/skills/NAME/` (or `<toolroom.skills_dir>/NAME/` when `.flywheel/config.json` sets `toolroom.skills_dir`, a relative path inside the repository, e.g. `.claude/skills`), and records a `tool_installed` event with the tree's key, its hash and the install dir.
+It executes nothing: files are copied byte for byte, keeping their permission bits.
+It refuses (exit 6) when:
+
+- `tool-not-approved`: no `toolroom approve` of that tree is recorded.
+- `tool-rejected`: the latest verdict on it is `reject`.
+- `tool-changed-since-approval`: the tree no longer hashes to the approved hash (rule R1).
+- `tool-installed-exists`: `NAME` is already installed; pass `--replace` to swap it (the old tree is removed only once the new one is in place).
+
+The copy is made in a temporary directory beside the target and hashed again before it is moved into place, so a tree that changed during the copy is never installed.
+On success it prints `tool_installed <sha256> <dest>`.
+Exit codes: 0 installed, 1 error, 2 usage (no path, two paths, no `--as`), 6 refused.
