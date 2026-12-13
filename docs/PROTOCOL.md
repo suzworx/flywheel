@@ -67,6 +67,8 @@ first line stops matching `^# flywheel protocol v`.
   - [`resource_wait`](#resource_wait)
   - [`worktree_discarded`](#worktree_discarded)
   - [`retro`](#retro)
+  - [`improvement`](#improvement)
+  - [`improvement_outcome`](#improvement_outcome)
   - [`recommitted`](#recommitted)
   - [`tool_scanned`](#tool_scanned)
   - [`tool_vetted`](#tool_vetted)
@@ -1692,6 +1694,26 @@ working exactly as before.
 - Carries: `task`, `session`, `note` and `paths` (the `--changed` paths, slash form). `--none` is
   recorded as empty `paths`; there is no other marker for it.
 - Effect: no status change. `Validate` requires a task, a `session` and a `note`.
+
+### `improvement`
+- Written by: the CLI only, via `flywheel retro improve [--task T] [--goal G] --session S --cause TEXT
+  --change TEXT --metric NAME --expected N [--note TEXT]` (F4 of epic #960): one change a retro opened
+  for the cause of an overrun, with the number it should move. A `--task` with no `landed` event is
+  refused (exit 6, rule `retro-not-landed`), a `--goal` with no `goal` event too (exit 6, rule
+  `improvement-goal`); a missing required flag is usage (exit 2). Prints `improvement I-<n> recorded`.
+- Carries: `id` (`I-<n>`, one more than the log's improvements), `session`, `cause`, `change`,
+  `metric`, `expected` (a number), optionally `task`, `goal_id` and `note`.
+- Effect: no status change. `Validate` requires all of the above and rejects `cause`, `change`,
+  `metric`, `expected` or `measured` on any kind but `improvement` and `improvement_outcome`.
+
+### `improvement_outcome`
+- Written by: the CLI only, via `flywheel retro outcome <I-n> --session S (--kept | --dropped)
+  --measured N [--note TEXT]`, a later retro's verdict on an improvement with the metric's measured
+  number. An unknown id is refused (exit 6, rule `improvement-unknown`), an improvement already
+  kept or dropped too (exit 6, rule `improvement-closed`). `flywheel retro improvements
+  [--status open|kept|dropped] [--json]` lists every improvement with its latest outcome.
+- Carries: `id`, `session`, `verdict` (`kept` or `dropped`), `measured` (a number), optionally `note`.
+- Effect: no status change.
 
 ### `recommitted`
 - Written by: the CLI only, via `flywheel worktree commit <task> --session S [--note TEXT] [--dir

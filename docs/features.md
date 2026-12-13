@@ -499,6 +499,8 @@ With no model at all, the `sim` adapter replays a recorded run file (the worker'
 {"lint":{"retro_required_since":"2026-10-16T00:00:00Z"}}
 ```
 
+**Improvements.** A retro that finds the cause of an overrun opens one change per cause as data, with the number it should move: `flywheel retro improve --task T --session S --cause "CI ran the suite twice" --change "split CI into parallel jobs" --metric delivery_seconds --expected 120` records improvement `I-1`. A later retro measures it and keeps or drops it: `flywheel retro outcome I-1 --session S --kept --measured 95`. `flywheel retro improvements [--status open|kept|dropped] [--json]` lists them with their outcomes, so the factory's improvements are measured units of work that `flywheel clock` numbers can confirm, not notes.
+
 **Owns companions.** `lint.owns_companions` maps an owns-path prefix (`""` for every brief) to paths the brief must also own, for files that change together: a CI workflow and the example env file a test checks its secrets against. Every prefix over an owned path applies; a companion counts when an owns entry covers it (exact, `dir/` prefix or glob), not when a `!` entry excludes it. A miss is a `flywheel lint` problem, and `flywheel run` and `flywheel validate` refuse it with rule `owns-companions` (exit 6); config load rejects an absolute companion or one with a `..` element ([#785](https://github.com/suzworx/flywheel/issues/785)). Pair it with a `lint.required_gates` entry for the same prefix so the test checking the pairing runs at validate:
 
 ```json
