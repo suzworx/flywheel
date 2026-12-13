@@ -453,6 +453,7 @@ Each role ships as a skill folder any agent can load:
 - [`flywheel-worker`](skills/flywheel-worker/SKILL.md) — execute one brief, run its gates, report evidence.
 - [`flywheel-inspector`](skills/flywheel-inspector/SKILL.md) — QC verdicts: pass, rework, scrap, escalate.
 - [`flywheel-reviewer`](skills/flywheel-reviewer/SKILL.md) — independent diff review: findings with a failure scenario, never a pass.
+- [`flywheel-designer`](skills/flywheel-designer/SKILL.md) — run the design workshop: grill, prototype, tour every screen, review with a persona panel.
 - [`flywheel-auditor`](skills/flywheel-auditor/SKILL.md) — independent audit of first articles and samples.
 - [`flywheel-steward`](skills/flywheel-steward/SKILL.md) — turn signals and nonconformances into learnings.
 - [`flywheel-operator`](skills/flywheel-operator/SKILL.md) — install, configure, assign personas.
