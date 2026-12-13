@@ -216,3 +216,24 @@ It refuses (exit 6) when:
 The copy is made in a temporary directory beside the target and hashed again before it is moved into place, so a tree that changed during the copy is never installed.
 On success it prints `tool_installed <sha256> <dest>`.
 Exit codes: 0 installed, 1 error, 2 usage (no path, two paths, no `--as`), 6 refused.
+
+## Status
+
+```
+flywheel toolroom status [--json] [--dir DIR]
+```
+
+`status` reads the ledger and prints every Tool room item: one per tree key on any `tool_scanned`, `tool_vetted` or `tool_installed` event, sorted by key.
+
+```
+installed vendor/pdf-skill 3f9a0b1c2d4e
+  -> .flywheel/toolroom/skills/pdf ok
+approved vendor/lint-skill 77aa01c9e2b3 changed
+2 items, 0 drifted
+```
+
+- The state is `installed` (any install), else `approved` or `rejected` (the latest verdict), else `vetted`; the hash is the approved one, else the latest vetted one.
+- `changed` means the source tree no longer hashes to that hash: vet and approve it again before installing it.
+- Each install line ends `ok`, or `drift` when the installed tree no longer hashes to what was installed (an edit after install, or a deleted dir; rule R4).
+- `--json` prints the items as a JSON array: `key`, `scanned`, `verdict`, `approved`, `session`, `source` (the source's hash now, `""` when it is missing), `changed`, `installs` (`dest`, `sha256`, `current`, `drift`) and `state`.
+- Exit codes: 0 printed (drift is information), 1 error, 2 usage.

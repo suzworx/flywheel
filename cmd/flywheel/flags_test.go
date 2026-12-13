@@ -69,6 +69,7 @@ var allFlagsFuncs = map[string]flagsAny{
 	"retro":        func() (*flag.FlagSet, any) { fs, o := retroFlags(); return fs, o },
 	"brief":        func() (*flag.FlagSet, any) { fs, o := briefFlags(); return fs, o },
 	"ship":         func() (*flag.FlagSet, any) { fs, o := shipFlags(); return fs, o },
+	"deliver":      func() (*flag.FlagSet, any) { fs, o := deliverFlags(); return fs, o },
 	"schedule":     func() (*flag.FlagSet, any) { fs, o := scheduleFlags(true); return fs, o },
 	"suspend":      func() (*flag.FlagSet, any) { fs, o := suspendFlags(); return fs, o },
 	"resume":       func() (*flag.FlagSet, any) { fs, o := resumeFlags(); return fs, o },
