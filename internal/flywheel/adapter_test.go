@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1211,6 +1212,21 @@ func TestClaudeMaxBudget(t *testing.T) {
 		if n != 1 || at+1 >= len(args) || args[at+1] != tc.want {
 			t.Errorf("MaxBudgetUSD %v: args %v, want exactly one --max-budget-usd %s", tc.budget, args, tc.want)
 		}
+	}
+}
+
+// TestClaudeCommandEffort checks a claude dispatch passes the worker's variant
+// as --effort, and passes no --effort when the variant is empty.
+func TestClaudeCommandEffort(t *testing.T) {
+	t.Parallel()
+	_, args := claudeAdapter{}.Command(RunRequest{Task: "T1", Model: "m", Variant: "medium"})
+	at := slices.Index(args, "--effort")
+	if at < 0 || at+1 >= len(args) || args[at+1] != "medium" {
+		t.Errorf("Variant medium: args %v, want --effort medium adjacent", args)
+	}
+	_, args = claudeAdapter{}.Command(RunRequest{Task: "T1", Model: "m"})
+	if slices.Contains(args, "--effort") {
+		t.Errorf("no Variant: args %v carry --effort, want none", args)
 	}
 }
 

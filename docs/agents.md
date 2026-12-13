@@ -77,6 +77,7 @@ Roles are sessions, not people: the session that built a unit can never inspect 
    ```
 
    `flywheel config set <key> <value>` edits it; an unknown key lists every settable key.
+   For the claude adapter, a worker's `variant` is passed as `claude --effort` (low, medium, high, xhigh, max).
 4. Install the skills into your agent's skill directory, one per skill folder:
 
    ```sh
