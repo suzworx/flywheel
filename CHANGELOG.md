@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.86.0](https://github.com/suzworx/flywheel/compare/v0.85.0...v0.86.0) (2026-12-13)
+
+
+### Features
+
+* flywheel toolroom profile detects task runners and package managers ([#963](https://github.com/suzworx/flywheel/issues/963)) ([295c55f](https://github.com/suzworx/flywheel/commit/295c55ff26ee2a1a8355bbeb324df61b3d474033))
+
 ## [0.85.0](https://github.com/suzworx/flywheel/compare/v0.84.8...v0.85.0) (2026-12-13)
 
 
