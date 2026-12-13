@@ -100,3 +100,66 @@ func workshopHeaderProblems(workshop string, empty bool, names []string) []strin
 	}
 	return problems
 }
+
+// ItemWorkshop is the workshop item is in: the To of its latest transferred
+// event in ledger order, "" when no transfer has moved it yet.
+func ItemWorkshop(events []Event, item string) string {
+	at := ""
+	for _, e := range events {
+		if e.Kind == "transferred" && e.Task == item {
+			at = e.To
+		}
+	}
+	return at
+}
+
+// CheckWorkshopEvent refuses a workshop event the configuration or the rules
+// forbid, and is nil for every other kind. When workshops are configured,
+// every non-empty From, To and Workshop must name one of them. A transfer
+// (rule W1) must leave from the workshop its item is in; an item with no
+// transfer yet may leave from any From.
+func CheckWorkshopEvent(cfg Config, events []Event, e Event) error {
+	switch e.Kind {
+	case "transferred", "skipped", "escape":
+	default:
+		return nil
+	}
+	names := cfg.WorkshopNames()
+	if len(names) > 0 {
+		for _, name := range []string{e.From, e.To, e.Workshop} {
+			if name != "" && !slices.Contains(names, name) {
+				return fmt.Errorf("workshop %q is not configured (workshops: %s)", name, strings.Join(names, ", "))
+			}
+		}
+	}
+	if e.Kind == "transferred" {
+		if at := ItemWorkshop(events, e.Task); at != "" && at != e.From {
+			return &RuleRefusal{Rule: "transfer", Fix: fmt.Sprintf("%s is in workshop %s, not %q; transfer it with --from %s", e.Task, at, e.From, at)}
+		}
+	}
+	return nil
+}
+
+// AppendWorkshopEvent appends one transferred, skipped or escape event after
+// CheckWorkshopEvent against the configuration and the log, under the dispatch
+// lock so two transfers of one item cannot both pass the check. `flywheel log`
+// and --json both append through it, so they refuse the same things.
+func AppendWorkshopEvent(dir string, e Event) error {
+	release, err := acquireRepoLock(dir, "dispatch.lock", defaultRepoLockTimings())
+	if err != nil {
+		return err
+	}
+	defer release()
+	cfg, _, err := LoadConfig(dir)
+	if err != nil {
+		return fmt.Errorf("load config in %s: %w", dir, err)
+	}
+	events, err := ReadEvents(dir)
+	if err != nil {
+		return fmt.Errorf("read events in %s: %w", dir, err)
+	}
+	if err := CheckWorkshopEvent(cfg, events, e); err != nil {
+		return err
+	}
+	return AppendEvent(dir, e)
+}

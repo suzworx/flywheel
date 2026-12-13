@@ -119,6 +119,23 @@ func TestExpensiveModel(t *testing.T) {
 	}
 }
 
+// TestUnitWorkerBriefWorker checks the brief's worker: line decides the unit's
+// worker ahead of its product line, and a worker: naming no configured worker
+// is an error.
+func TestUnitWorkerBriefWorker(t *testing.T) {
+	t.Parallel()
+	lined := rolesTestConfig(map[string]string{"build": "big"}, nil)
+	lined.Lines = []Line{{Name: "web", Worker: "fast"}}
+	w, source, err := lined.UnitWorker(BriefHeader{Line: "web", Worker: "cheap"})
+	if err != nil || w.Name != "cheap" || source != "worker: cheap" {
+		t.Fatalf("UnitWorker() = %q, %q, %v; want cheap, worker: cheap, nil", w.Name, source, err)
+	}
+	_, _, err = lined.UnitWorker(BriefHeader{Worker: "ghost"})
+	if want := `brief names worker "ghost", which is not in workers[]`; err == nil || err.Error() != want {
+		t.Fatalf("UnitWorker() error = %v, want %q", err, want)
+	}
+}
+
 func TestUnitWorker(t *testing.T) {
 	t.Parallel()
 	lined := rolesTestConfig(map[string]string{"build": "big", "test": "cheap"}, nil)
