@@ -177,7 +177,8 @@ merged PR names. It reads `gh pr view N` (state, merge commit, commits, check ro
 with rule `pr-evidence` (exit 6) unless the PR is merged, has a merge commit and at least one
 check, and every check succeeded (a check run completed as success, skipped or neutral; a commit
 status success), naming each check that did not. The units are the `Flywheel-Task: <id>` trailers
-of the PR's commits, in order; none refuses too. A merge commit that does not resolve locally exits
+of the PR's commits, in order; with none, a head branch `fw/<task>` names the one unit `<task>` when
+that task is planned in the ledger (epic #960); otherwise it refuses too. A merge commit that does not resolve locally exits
 8 (fetch the integration branch). Each unit is then attested on the merge commit with the PR url
 as evidence, inspected as a pass on that commit and landed, and prints `landed`, `skipped`
 (already landed on the merge commit, so a rerun is a no-op), or `refused`/`error` with the reason
