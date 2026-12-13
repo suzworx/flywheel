@@ -103,6 +103,15 @@ chooses the adapter without detecting (any other name is a usage error, exit 2),
 still sets the model. This only applies when `.flywheel/config.json` is new: init never rewrites
 an existing one.
 
+**Set the factory up.** `flywheel init --factory` turns the scaffold into a working factory. It
+writes the seven default workshops of the 15-minute takt, sets `integration.branch` to the branch you
+have checked out, maps the build and test roles to the default worker (unless that worker runs an
+expensive model), writes a `deliver` skeleton whose `ci_workflow` is the one workflow under
+`.github/workflows` when there is exactly one, writes the Tool room profile to
+`.flywheel/toolroom/profile.json`, and writes brief templates to `.flywheel/templates/test.txt` and
+`.flywheel/templates/build.txt`. It is idempotent: a value or file you already have is kept, and
+`--force` resets them. It prints each step and the commands that ship a first item.
+
 `flywheel config validate` checks each worker's model and fallback models against flywheel's
 list, so a lead runs it before a dispatch to catch a typo early. A claude model must be one of
 `claude-fable-5-1`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-5-5`, `claude-haiku-4-5-20251001` or the CLI
