@@ -185,7 +185,7 @@ as evidence, inspected as a pass on that commit and landed, and prints `landed`,
 (an unknown task, a refusal of any step); one unit's failure never stops the next. It exits 0 when
 every unit landed or was skipped, 6 when any was refused, 1 on another error. A squash of a
 multi-unit PR holds every unit's paths, so each unit's attestation allows a changed path that
-another unit of the PR owns, and still refuses (T3) a path no unit of the PR owns. These are the
+another unit of the PR owns, and still refuses (T3) a path no unit of the PR owns, unless the lead claimed that path as its own edit in the unit's workdir (`flywheel claim-edit --worktree <workdir> --paths <p> --session <lead>`, by a non-worker session, before the merge commit's committer time): such a path is accepted and recorded on the attestation's `owns_checked` event as `<p> -> lead <session>` (epic #960). These are the
 same events as the manual steps, so `flywheel verify` checks them as before. A
 `flywheel land <task> --commit <sha> --exception` on a commit whose subject carries a PR number
 and whose trailers name the task prints a hint naming `land --pr N` on stderr (issue
