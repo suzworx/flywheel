@@ -115,7 +115,8 @@ func TaskWorktreeFromNote(dir, task, base string) (path, note string, err error)
 // that resolves, else B, else an error. Otherwise it is HEAD, with a warning
 // note when HEAD carries commits that origin/main (else origin/master, else
 // the local main or master) does not contain. The start is a commit, so a
-// remote-tracking start sets no upstream.
+// remote-tracking start sets no upstream. A stale integration branch adds a
+// warning to the configured note (integrationStaleWarning) and never fails.
 func defaultTaskStart(abs, task string) (start, note string, err error) {
 	commit := func(ref string) string {
 		out, err := exec.Command("git", "-C", abs, "rev-parse", "--verify", "-q", ref+"^{commit}").Output()
@@ -133,7 +134,11 @@ func defaultTaskStart(abs, task string) (start, note string, err error) {
 		if c == "" {
 			return "", "", fmt.Errorf("integration.branch %s resolves neither as origin/%s nor as a local branch: fetch it, or pass --base", b, b)
 		}
-		return c, fmt.Sprintf("new task branch fw/%s starts from %s (integration.branch)", task, ref), nil
+		note = fmt.Sprintf("new task branch fw/%s starts from %s (integration.branch)", task, ref)
+		if w := integrationStaleWarning(abs, b); w != "" {
+			note += "; warning: " + w
+		}
+		return c, note, nil
 	}
 	refs := []string{"origin/main", "origin/master"}
 	if b != "" {

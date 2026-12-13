@@ -166,6 +166,8 @@ only what those cannot know. One task per brief. Each brief must state, in plain
   `lint.full_suite_required` set, a brief with no full-suite gate is a lint problem and
   `flywheel run` and `flywheel validate` refuse it with rule `full-suite` (#652); `lint.full_suite_paths`
   sets a pattern per owns-path prefix, so a monorepo unit needs its own app's full suite.
+  A `kind: test` unit is the exception (gate profile): it gates its own test and lint, the
+  full-suite rule never applies to it, and lint warns on a gate there that runs the whole suite.
   `lint.required_gates` lists patterns per owns-path prefix (`""` for every brief) that each need a
   matching gate, every matching prefix applying; a miss is refused with rule `required-gates` (#751).
   `lint.required_live_gates` does the same for `live-gate:` lines only (a `gate:` line never

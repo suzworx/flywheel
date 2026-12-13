@@ -2393,7 +2393,7 @@ func preDispatchChecks(dir string, o RunOptions, w Worker) (src string, prompt [
 	// Full suite (issue #652): with lint.full_suite_required set, gates that
 	// miss the full suite let a unit validate green and fail in CI. An invalid
 	// pattern is lint's problem to report, not a refusal here.
-	if r := fullSuiteRefusal(dir, cfg.Lint, gates, owns); r != nil {
+	if r := fullSuiteRefusal(dir, cfg.Lint, ph.Kind, gates, owns); r != nil {
 		return "", nil, r
 	}
 	if r := requiredGatesRefusal(cfg.Lint, gates, owns); r != nil {
@@ -2436,9 +2436,10 @@ func preDispatchChecks(dir string, o RunOptions, w Worker) (src string, prompt [
 // fullSuiteRefusal is the rule full-suite refusal (issue #652) when lc has
 // full_suite_required set and gates and owns miss a full-suite want
 // (fullSuiteMissing), its Fix listing every miss; else nil. An invalid pattern
-// is nil: lint reports it. Run and validate both refuse with it.
-func fullSuiteRefusal(dir string, lc *LintConfig, gates, owns []string) *RuleRefusal {
-	if lc == nil || !lc.FullSuiteRequired {
+// is nil: lint reports it. Run and validate both refuse with it. A kind: test
+// unit gates its own test and lint (gate profile), so it is never refused here.
+func fullSuiteRefusal(dir string, lc *LintConfig, kind string, gates, owns []string) *RuleRefusal {
+	if lc == nil || !lc.FullSuiteRequired || kind == "test" {
 		return nil
 	}
 	missing, err := fullSuiteMissing(dir, lc, gates, owns)

@@ -11,8 +11,8 @@ import (
 )
 
 func init() {
-	register("lint", "check a brief file for problems\n    each line is labelled problem: or warning:, then a count line\n    --probe also runs each gate: once on the base tree (a failing gate warns, one that cannot start is a problem;\n      a full-suite gate failing while CI is green on that commit is a problem, rule host-dependent-gate, lint.probe_ci)\n    --task ID with --probe records each probe in the ledger, so validate and explain can tell a broken gate from broken work\n    without --probe, a kind: fix brief warns that run refuses it (rule red-first) until a red base probe is recorded with --probe --task\n    exit 1 on any problem; warnings alone exit 0", runLint)
-	registerHelp("lint", "flywheel lint <brief> [--probe [--task ID]] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
+	register("lint", "check brief files for problems\n    each line is labelled problem: or warning:, then a count line\n    --probe also runs each gate: once on the base tree (a failing gate warns, one that cannot start is a problem;\n      a full-suite gate failing while CI is green on that commit is a problem, rule host-dependent-gate, lint.probe_ci)\n    --task ID with --probe records each probe in the ledger, so validate and explain can tell a broken gate from broken work\n    without --probe, a kind: fix brief warns that run refuses it (rule red-first) until a red base probe is recorded with --probe --task\n    exit 1 on any problem; warnings alone exit 0", runLint)
+	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID]] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
 }
 
 // lintOptions holds the parsed lint flags.
@@ -43,14 +43,15 @@ func sameAbs(a, b string) bool {
 
 // lintUsage prints the flywheel lint usage line.
 func lintUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: flywheel lint <brief> [--probe [--task ID]] [--dir DIR]")
+	fmt.Fprintln(w, "usage: flywheel lint <brief>... [--probe [--task ID]] [--dir DIR]")
 }
 
-// runLint implements `flywheel lint <brief>`: read one brief and print every
-// problem as `lint: <brief>: problem: <message>`, then every warning as
-// `lint: <brief>: warning: <message>`, then a count line, all to stderr.
-// Exit codes: 1 any problem or an unreadable brief, 0 otherwise (warnings
-// alone exit 0), 2 usage (no brief argument).
+// runLint implements `flywheel lint <brief>...`: lint each brief in the order
+// given, printing every problem as `lint: <brief>: problem: <message>`, then
+// every warning as `lint: <brief>: warning: <message>`, then a count line, all
+// to stderr. Exit codes: 1 when any brief has a problem or cannot be read, 0
+// otherwise (warnings alone exit 0), 2 usage (no brief argument, or --probe
+// with more than one brief).
 func runLint(args []string) {
 	fs, o := lintFlags()
 	pos, err := parseArgs(fs, args)
@@ -59,8 +60,13 @@ func runLint(args []string) {
 		lintUsage(os.Stderr)
 		os.Exit(2)
 	}
-	if len(pos) != 1 {
-		fmt.Fprintf(os.Stderr, "flywheel lint: exactly one brief is required\n")
+	if len(pos) == 0 {
+		fmt.Fprintf(os.Stderr, "flywheel lint: at least one brief is required\n")
+		lintUsage(os.Stderr)
+		os.Exit(2)
+	}
+	if o.probe && len(pos) > 1 {
+		fmt.Fprintf(os.Stderr, "flywheel lint: --probe lints exactly one brief\n")
 		lintUsage(os.Stderr)
 		os.Exit(2)
 	}
@@ -84,24 +90,37 @@ func runLint(args []string) {
 			fmt.Fprintf(os.Stderr, "lint: resolving paths against %s (the flywheel root); pass --dir to override\n", o.dir)
 		}
 	}
-	brief := pos[0]
+	failed := false
+	for _, brief := range pos {
+		failed = lintOne(o, brief) || failed
+	}
+	if failed {
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+// lintOne lints one brief with o's options, writes its lines to stderr, and
+// reports whether it had a problem or could not be read. It returns rather
+// than exiting, so runLint can lint every brief before it exits.
+func lintOne(o *lintOptions, brief string) bool {
 	res, err := flywheel.LintBrief(o.dir, brief)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
-		os.Exit(1)
+		return true
 	}
 	if o.probe && len(res.Problems) == 0 {
 		header, err := flywheel.ParseBriefHeader(brief)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
-			os.Exit(1)
+			return true
 		}
 		probes := flywheel.ProbeGatesEnv(o.dir, header.Gates, header.NeedsEnv)
 		probeLint(os.Stderr, brief, probes, &res)
 		cfg, _, err := flywheel.LoadConfig(o.dir)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
-			os.Exit(1)
+			return true
 		}
 		if p := flywheel.RedFirstLintProblem(header.Kind, cfg.LintRedFirst(), probes); p != "" {
 			res.Problems = append(res.Problems, p)
@@ -113,7 +132,7 @@ func runLint(args []string) {
 		if o.task != "" {
 			if err := flywheel.RecordGateProbes(o.dir, o.task, header.Gates, probes); err != nil {
 				fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
-				os.Exit(1)
+				return true
 			}
 		}
 	}
@@ -127,10 +146,7 @@ func runLint(args []string) {
 		}
 	}
 	writeLint(os.Stderr, brief, res)
-	if len(res.Problems) > 0 {
-		os.Exit(1)
-	}
-	os.Exit(0)
+	return len(res.Problems) > 0
 }
 
 // probeLint prints one line per gate probe for brief and adds a warning for

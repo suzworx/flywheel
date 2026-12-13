@@ -65,6 +65,8 @@ first line stops matching `^# flywheel protocol v`.
   - [`worktree_discarded`](#worktree_discarded)
   - [`retro`](#retro)
   - [`recommitted`](#recommitted)
+  - [`tool_scanned`](#tool_scanned)
+  - [`tool_vetted`](#tool_vetted)
   - [`owns_checked`](#owns_checked)
   - [`inspected`](#inspected)
   - [`staffed`](#staffed)
@@ -99,7 +101,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 ### `planned`
 - Written by: the planner or lead, via `flywheel log --task <id> --kind planned --brief <path> [--session S --model M] [--goal G] [--note TEXT]`.
 - Carries: `task`, `brief` (the brief file's path), `header` (the parsed brief header — owns,
-  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind and sha256 — as recorded when the
+  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind, workshop (the `workshop:` line, lowercased, checked by `flywheel lint` against the configured `workshops`) and sha256 — as recorded when the
   event was appended; `Kind` is the optional `kind:` line, issue #475, trimmed and lowercased, the
   last one winning, which routing and `flywheel stats --by model --kind` read and `flywheel lint`
   checks against `lint.kinds` in config, default `feature`, `fix`, `refactor`, `test`, `docs`,
@@ -172,7 +174,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   text like `gate: (as the brief)` by lint's placeholder-phrase rule: run refuses with rule `gate-command` (exit 6) naming the gate and
   word, before the dispatch lock (only a `dispatch_refused` event is recorded, issue #662). No gate
   is run; words in config `lint.gate_commands` are always accepted.
-- Not written when config `lint.full_suite_required` is true and none of those gates matches the
+- Not written when config `lint.full_suite_required` is true, the brief is not `kind: test`, and none of those gates matches the
   full-suite pattern (`lint.full_suite`, else the toolchain default; or, when an owned path is under
   a `lint.full_suite_paths` prefix, every such prefix's pattern): run refuses with rule
   `full-suite` (exit 6) naming each missed pattern, before the dispatch lock (only a `dispatch_refused`
@@ -958,7 +960,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 - Verify: rule `W1` (section 2).
 
 ### `rebased`
-- Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
+- Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
   `git rebase --onto <onto> <base> fw/<task>` succeeded in the unit's task worktree
   (`.flywheel/worktrees/<task>`; anywhere else the command refuses). `onto` defaults to the
   integration branch (below); a configured one that does not resolve is an error naming
@@ -1190,7 +1192,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 
 ### `landed`
 - Written by: the CLI only, via `flywheel land <task> --commit <sha>` or `flywheel land --group`.
-- Carries: `task`, `commit`, `note`, and `group` (`group:<id>`) when landed by `land --group`.
+- Carries: `task`, `commit`, `note`, `session` when the landing names one (`land --commit <sha> --session S`, the exception's session, or `land --pr`'s; a worker session of the unit refuses T4), and `group` (`group:<id>`) when landed by `land --group`.
 - **Group landing** ([#775](https://github.com/suzworx/flywheel/issues/775)):
   `flywheel land --group <goal|tasks:a,b> --commit <sha> [--note N] [--allow-untriaged R]`
   lands every member of a group (`GroupMembers`) on the one merge commit. It takes no task id and
@@ -1679,6 +1681,23 @@ working exactly as before.
   `uncommitted` (the changed paths still outside owns) and `note`.
 - Effect: no status change. `Validate` requires a task and a `session`. Validate's owns check
   reads this event's `uncommitted` as it reads a `finished` event's: the latest of the two wins.
+
+### `tool_scanned`
+- Written by: the CLI only, via `flywheel toolroom vet <path> [--dir DIR]` when `DIR` holds a
+  `.flywheel/` directory (the Tool room, [docs/toolroom.md](toolroom.md)).
+- Carries: `path` (the tree's key: its path relative to `DIR` when inside it, else its absolute
+  path with forward slashes) and `sha256` (the tree hash the report showed). No task.
+- Effect: no status change. `Validate` requires `path` and `sha256` and refuses a task.
+
+### `tool_vetted`
+- Written by: the CLI only, via `flywheel toolroom approve <path> --verdict approve|reject
+  --session S --note TEXT`, after hashing the tree again: refused with rule `tool-not-vetted` (no
+  `tool_scanned` for its key) or `tool-changed-since-vet` (the hash differs from the latest
+  `tool_scanned`), exit 6, recording nothing.
+- Carries: `path` (the key), `sha256`, `verdict` (`approve` or `reject`), `session` (the
+  reviewer) and `note`. No task.
+- Effect: no status change. `Validate` requires all five and refuses a task. The latest
+  `tool_vetted` for a key is the verdict `flywheel toolroom install` checks.
 - Enforcement: config `lint.retro_required_since` (RFC 3339; `""`, the default, is off; any other
   value that does not parse fails config load naming the key). When set, a unit is due when its
   latest `landed` event (a `land_corrected` changes the commit, not the landing, so it does not

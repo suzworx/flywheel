@@ -277,7 +277,8 @@ func namePaths(paths []string) string {
 // is "integration branch: <b> (integration.branch)" when the config sets it,
 // "(detected)" when main or master was found, and "integration branch: none"
 // otherwise; warning names a configured branch whose refs/heads/<b> does not
-// resolve in dir, or, unset, a checkout on another branch
+// resolve in dir, a configured branch that resolves but is stale
+// (integrationStaleWarning), or, unset, a checkout on another branch
 // (integrationUnsetWarning), "" otherwise.
 func DoctorIntegrationBranch(dir string) (line, warning string) {
 	b, configured := IntegrationBranch(dir)
@@ -286,6 +287,8 @@ func DoctorIntegrationBranch(dir string) (line, warning string) {
 		line = fmt.Sprintf("integration branch: %s (integration.branch)", b)
 		if !branchResolves(dir, b) {
 			warning = fmt.Sprintf("integration.branch %q does not resolve (refs/heads/%s) in %s; fetch or create it, or fix .flywheel/config.json", b, b, dir)
+		} else {
+			warning = integrationStaleWarning(dir, b)
 		}
 	case b != "":
 		line = fmt.Sprintf("integration branch: %s (detected)", b)
@@ -312,6 +315,40 @@ func integrationUnsetWarning(dir string) string {
 		return ""
 	}
 	return fmt.Sprintf("integration.branch is unset while the checkout is on %s; if PRs target %s, set it: flywheel config set integration.branch %s", cur, cur, cur)
+}
+
+// integrationStaleWarning warns about a configured integration branch b that
+// resolves but has gone stale: the checkout is on another branch cur, or b is
+// already merged into the remote default branch def (its work shipped). It
+// never refuses; "" when nothing is stale or on any git error. A detached HEAD
+// never warns.
+func integrationStaleWarning(dir, b string) string {
+	if !branchResolves(dir, b) {
+		return ""
+	}
+	var parts []string
+	if out, err := gitRead(dir, []string{"symbolic-ref", "-q", "--short", "HEAD"}); err == nil {
+		if cur := strings.TrimSpace(out); cur != "" && cur != b {
+			parts = append(parts, fmt.Sprintf("integration.branch is %s but the checkout is on %s; if %s is the integration branch now, set it: flywheel config set integration.branch %s", b, cur, cur, cur))
+		}
+	}
+	def := ""
+	if out, err := gitRead(dir, []string{"symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"}); err == nil {
+		def = strings.TrimPrefix(strings.TrimSpace(out), "origin/")
+	} else {
+		for _, name := range []string{"main", "master"} {
+			if _, err := gitRead(dir, []string{"rev-parse", "--verify", "-q", "refs/remotes/origin/" + name}); err == nil {
+				def = name
+				break
+			}
+		}
+	}
+	if def != "" && def != b {
+		if _, err := gitRead(dir, []string{"merge-base", "--is-ancestor", "refs/heads/" + b, "refs/remotes/origin/" + def}); err == nil {
+			parts = append(parts, fmt.Sprintf("integration.branch %s is already merged into origin/%s (it has no commits origin/%s lacks); if %s is the integration branch now, set it: flywheel config set integration.branch %s", b, def, def, def, def))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // DoctorAllOK reports whether every probe classified as ClassOK.
