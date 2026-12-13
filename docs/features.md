@@ -79,7 +79,10 @@ git still works.*
   REF out. Without `--base` a new `fw/<task>` starts from `origin/<integration.branch>` (else the
   local branch) when `integration.branch` is set, and is refused when neither resolves; otherwise
   from the main checkout's HEAD, with a warning when HEAD carries commits `origin/main` lacks
-  (#550). The `dispatched` event's `base` records the commit the unit branched from.
+  (#550). A set `integration.branch` that is stale (the checkout is on another branch, or it is
+  already merged into `origin/<default>`) adds a warning naming `flywheel config set
+  integration.branch <branch>`; the dispatch goes ahead (F9, epic #960). The `dispatched` event's
+  `base` records the commit the unit branched from.
   On a `--worktree` or `--workdir` unit the lead message of every dispatch, fresh or correction,
   names the worker's absolute tree and says the flywheel root is not it, so a worker never reads
   the main checkout's paths ([#805](https://github.com/suzworx/flywheel/issues/805)).
