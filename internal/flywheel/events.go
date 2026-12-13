@@ -545,7 +545,7 @@ func findingSeverityOK(s string) bool {
 var Signals = map[string]bool{
 	"no-plan": true, "off-course": true, "no-writes": true, "capped": true,
 	"provider-error": true, "stalled": true, "silent": true, "failed-dirty": true,
-	"git-write": true, "permission-denied": true,
+	"git-write": true, "permission-denied": true, "workshop-over": true,
 }
 
 // severities is the set of severities a learning event may carry.
