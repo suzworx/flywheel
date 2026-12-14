@@ -24,6 +24,7 @@ if [ "$dry" = --dry-run ]; then
   printf '%s\n' $others $pick
   exit 0
 fi
+echo "ci-test-shard: shard $shard/$total runs $(printf '%s\n' "$pick" | grep -c .) of $(printf '%s\n' "$names" | grep -c .) internal/flywheel tests (first $(printf '%s\n' "$pick" | head -1), last $(printf '%s\n' "$pick" | tail -1))"
 regex="^($(printf '%s\n' "$pick" | paste -sd'|' -))\$"
 # A Windows command line holds at most 32767 characters.
 if [ ${#regex} -gt 30000 ]; then
