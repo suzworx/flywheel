@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("doctor", "probe every configured model and classify its availability", runDoctor)
-	registerHelp("doctor", "flywheel doctor [--worker NAME] [--record] [--dir DIR]", func() *flag.FlagSet { fs, _ := doctorFlags(); return fs })
+	registerOptions("doctor", "flywheel doctor [--worker NAME] [--record] [--dir DIR]", doctorFlags)
 }
 
 // doctorOptions holds the parsed `flywheel doctor` flags.

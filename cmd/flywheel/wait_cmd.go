@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("wait", "block until the named tasks finish, printing each finish as it lands", runWait)
-	registerHelp("wait", waitSynopsis, func() *flag.FlagSet { fs, _ := waitFlags(); return fs })
+	registerOptions("wait", waitSynopsis, waitFlags)
 }
 
 // waitSynopsis is wait's usage line, shared by help and the usage error.

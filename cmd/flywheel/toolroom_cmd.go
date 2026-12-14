@@ -31,7 +31,7 @@ const profileWrote = "wrote .flywheel/toolroom/profile.json"
 func init() {
 	toolroomSubs["profile"] = toolroomSub{usage: "profile [--json] [--dir DIR]", run: runToolroomProfile}
 	register("toolroom", "detect what the project is built from: stacks, tests, UI, deploy, CI and agent tooling", runToolroom)
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomProfileOptions holds the flags of `toolroom profile`.

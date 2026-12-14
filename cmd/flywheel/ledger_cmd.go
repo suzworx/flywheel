@@ -19,7 +19,7 @@ const ledgerUsageLine = "flywheel ledger backup <path> [--dir DIR] [--json]\n" +
 
 func init() {
 	register("ledger", "keep the ledger safe\n    backup <path>      write a verified, point-in-time copy of .flywheel/ to <path>\n    move               move the in-tree event log into ledger.dir, verified, then remove it from .flywheel/", runLedger)
-	registerHelp("ledger", ledgerUsageLine, func() *flag.FlagSet { fs, _ := ledgerBackupFlags(); return fs })
+	registerOptions("ledger", ledgerUsageLine, ledgerBackupFlags)
 }
 
 // ledgerBackupFlags is ledger backup's flag set, the one help shows.

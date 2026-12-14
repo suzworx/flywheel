@@ -18,9 +18,9 @@ const (
 
 func init() {
 	register("suspend", "freeze the factory: every dispatch refuses until flywheel resume; --stop also stops every live worker", runSuspend)
-	registerHelp("suspend", suspendUsageLine, func() *flag.FlagSet { fs, _ := suspendFlags(); return fs })
+	registerOptions("suspend", suspendUsageLine, suspendFlags)
 	register("resume", "thaw a suspended factory and re-dispatch every unit a --stop suspension stopped", runResume)
-	registerHelp("resume", resumeUsageLine, func() *flag.FlagSet { fs, _ := resumeFlags(); return fs })
+	registerOptions("resume", resumeUsageLine, resumeFlags)
 }
 
 // suspendOptions holds the parsed suspend and resume flags.

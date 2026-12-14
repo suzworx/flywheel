@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("upgrade", "update flywheel to a release, with checksum verification", runUpgrade)
-	registerHelp("upgrade", "flywheel upgrade [--check] [--to VERSION] [--repo REPO] [--dir DIR] [--force]", func() *flag.FlagSet { fs, _ := upgradeFlags(); return fs })
+	registerOptions("upgrade", "flywheel upgrade [--check] [--to VERSION] [--repo REPO] [--dir DIR] [--force]", upgradeFlags)
 }
 
 // upgradeOptions holds the parsed `flywheel upgrade` flags.

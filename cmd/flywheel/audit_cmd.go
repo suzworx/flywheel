@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("audit", "re-measure a unit in a clean copy and check its record, from an independent session", runAudit)
-	registerHelp("audit", auditUsageLine, func() *flag.FlagSet { fs, _ := auditFlags(); return fs })
+	registerOptions("audit", auditUsageLine, auditFlags)
 }
 
 // auditUsageLine is audit's usage: the unit forms and the release form

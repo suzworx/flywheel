@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("rebase", "move a unit's branch off a base that landed as a squash, onto the integration branch", runRebase)
-	registerHelp("rebase", "flywheel rebase <task> [--onto REF] [--dir DIR]", func() *flag.FlagSet { fs, _ := rebaseFlags(); return fs })
+	registerOptions("rebase", "flywheel rebase <task> [--onto REF] [--dir DIR]", rebaseFlags)
 }
 
 // rebaseOptions holds the parsed rebase flags.

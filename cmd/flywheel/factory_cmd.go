@@ -17,7 +17,7 @@ import (
 
 func init() {
 	register("factory", "live dashboard of the factory floor", runFactory)
-	registerHelp("factory", "flywheel factory [flags]", func() *flag.FlagSet { fs, _ := factoryFlags(); return fs })
+	registerOptions("factory", "flywheel factory [flags]", factoryFlags)
 }
 
 // factoryOptions holds the parsed factory flags.
@@ -80,6 +80,7 @@ func runFactory(args []string) {
 		usage(os.Stderr)
 		os.Exit(2)
 	}
+	resolveLedgerDir(fs, os.Stderr) // a task or sibling worktree uses the main ledger (#395)
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "flywheel factory: unexpected argument %q\n", fs.Arg(0))
 		usage(os.Stderr)

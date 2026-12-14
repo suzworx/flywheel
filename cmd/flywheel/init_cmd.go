@@ -15,7 +15,7 @@ import (
 
 func init() {
 	register("init", "scaffold flywheel state files into a directory", runInit)
-	registerHelp("init", "flywheel init [flags]", func() *flag.FlagSet { fs, _ := initFlags(); return fs })
+	registerOptions("init", "flywheel init [flags]", initFlags)
 }
 
 // initOptions holds the parsed init flags.

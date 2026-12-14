@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("state", "derive and print flywheel state", runState)
-	registerHelp("state", "flywheel state [flags]", func() *flag.FlagSet { fs, _ := stateFlags(); return fs })
+	registerOptions("state", "flywheel state [flags]", stateFlags)
 }
 
 // stateOptions holds the parsed state flags.
@@ -47,6 +47,7 @@ func runState(args []string) {
 		usage(os.Stderr)
 		os.Exit(2)
 	}
+	resolveLedgerDir(fs, os.Stderr) // a task or sibling worktree uses the main ledger (#395)
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "flywheel state: unexpected argument %q\n", fs.Arg(0))
 		usage(os.Stderr)

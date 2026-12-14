@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("goal", "manage goals on the factory floor", runGoal)
-	registerHelp("goal", goalUsageLines(), func() *flag.FlagSet { fs, _ := goalFlags(); return fs })
+	registerOptions("goal", goalUsageLines(), goalFlags)
 }
 
 // repeatable is a flag.Value collecting repeated string flags.

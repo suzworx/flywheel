@@ -16,7 +16,7 @@ import (
 
 func init() {
 	register("validate", "run a task's gates and check owns", runValidate)
-	registerHelp("validate", "flywheel validate <task> [--dir DIR] [--workdir PATH] [--carry PATH]... [--live] | --group <goal|tasks:a,b> --workdir PATH", func() *flag.FlagSet { fs, _ := validateFlags(); return fs })
+	registerOptions("validate", "flywheel validate <task> [--dir DIR] [--workdir PATH] [--carry PATH]... [--live] | --group <goal|tasks:a,b> --workdir PATH", validateFlags)
 }
 
 // validateOptions holds the parsed validate flags.

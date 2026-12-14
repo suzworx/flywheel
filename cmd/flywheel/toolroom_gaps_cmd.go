@@ -13,7 +13,7 @@ func init() {
 	toolroomSubs["gaps"] = toolroomSub{usage: "gaps [--json] [--dir DIR]", run: runToolroomGaps}
 	toolroomSubs["discover"] = toolroomSub{usage: "discover [--dir DIR]", run: runToolroomDiscover}
 	// Rendered once after both, so their usage lines appear in the toolroom help.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomGapsOptions holds the flags of `toolroom gaps`.

@@ -14,7 +14,7 @@ const briefUsageLine = "flywheel brief <task> --from-issue N [--repo OWNER/REPO]
 
 func init() {
 	register("brief", "write a linted brief from a tracker issue and record it planned", runBrief)
-	registerHelp("brief", briefUsageLine, func() *flag.FlagSet { fs, _ := briefFlags(); return fs })
+	registerOptions("brief", briefUsageLine, briefFlags)
 }
 
 // gateList is a repeatable string flag: each --gate adds one gate line.

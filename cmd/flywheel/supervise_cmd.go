@@ -15,7 +15,7 @@ import (
 
 func init() {
 	register("supervise", "validate every finished unit that has not been measured yet; --resume-limited re-dispatches rate-limited units", runSupervise)
-	registerHelp("supervise", "flywheel supervise [--once] [--interval D] [--resume-limited] [--session ID] [--json] [--dir DIR]", func() *flag.FlagSet { fs, _ := superviseFlags(); return fs })
+	registerOptions("supervise", "flywheel supervise [--once] [--interval D] [--resume-limited] [--session ID] [--json] [--dir DIR]", superviseFlags)
 }
 
 // superviseOptions holds the parsed supervise flags.

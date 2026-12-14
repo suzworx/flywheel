@@ -19,7 +19,7 @@ import (
 
 func init() {
 	register("log", "append an event to the flywheel event log", runLog)
-	registerHelp("log", "flywheel log [flags]", func() *flag.FlagSet { fs, _ := logFlags(); return fs })
+	registerOptions("log", "flywheel log [flags]", logFlags)
 }
 
 // logOptions holds the parsed log flags.
@@ -360,6 +360,7 @@ func runLog(args []string) {
 		usage(os.Stderr)
 		os.Exit(2)
 	}
+	resolveLedgerDir(fs, os.Stderr) // a task or sibling worktree uses the main ledger (#395)
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "flywheel log: unexpected argument %q\n", fs.Arg(0))
 		usage(os.Stderr)

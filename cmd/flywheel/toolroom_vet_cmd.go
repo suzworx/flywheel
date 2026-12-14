@@ -15,7 +15,7 @@ func init() {
 	toolroomSubs["vet"] = toolroomSub{usage: "vet <path> [--json] [--dir DIR] [--session S]", run: runToolroomVet}
 	// toolroom_cmd.go's init rendered the toolroom usage before this file's
 	// init added vet to toolroomSubs, so the help is rendered again here.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // runToolroomVet prints the vet report of one path: a text report, or the
