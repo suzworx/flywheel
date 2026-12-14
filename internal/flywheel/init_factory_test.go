@@ -71,7 +71,7 @@ func TestInitFactory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InitFactory: %v", err)
 	}
-	want := map[string]string{"workshops": "set", "integration.branch": "set", "roles": "set", "deliver": "set", "profile": "written", "templates": "written"}
+	want := map[string]string{"workshops": "set", "budgets": "kept", "integration.branch": "set", "roles": "set", "deliver": "set", "templates": "written", "scaffold": "written", "profile": "written", "baseline": "written"}
 	got := factoryResults(setup)
 	for name, result := range want {
 		if got[name] != result {
@@ -277,5 +277,90 @@ func TestInitFactoryNeedsConfig(t *testing.T) {
 	_, err := InitFactory(t.TempDir(), false)
 	if err == nil || !strings.Contains(err.Error(), "config.json") {
 		t.Fatalf("InitFactory without a config = %v, want an error naming config.json", err)
+	}
+}
+
+// TestInitFactoryScaffolds checks a first run writes an agent per default
+// workshop, the project-context skill and the retro baseline, and that a
+// second run keeps them all, an edited agent included even with force.
+func TestInitFactoryScaffolds(t *testing.T) {
+	t.Parallel()
+	dir := initFactoryRepo(t)
+	if _, err := InitFactory(dir, false); err != nil {
+		t.Fatalf("InitFactory: %v", err)
+	}
+	var rels []string
+	for _, w := range DefaultWorkshops() {
+		rels = append(rels, ".claude/agents/"+w.Name+"-agent.md")
+	}
+	rels = append(rels, ".claude/skills/project-context/SKILL.md", ".flywheel/retro/baseline.json")
+	readFactoryFiles(t, dir, rels...)
+
+	const edited = ".claude/agents/build-agent.md"
+	custom := "my own build agent\n"
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(edited)), []byte(custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	setup, err := InitFactory(dir, true)
+	if err != nil {
+		t.Fatalf("second InitFactory: %v", err)
+	}
+	for _, s := range setup.Steps {
+		if s.Name == "scaffold" && (s.Result != "kept" || s.Detail != "0 written, 8 kept") {
+			t.Errorf("scaffold on the second run = %q %q, want kept 0 written, 8 kept", s.Result, s.Detail)
+		}
+	}
+	if got := readFactoryFiles(t, dir, edited)[edited]; got != custom {
+		t.Errorf("edited agent overwritten with force:\n%s", got)
+	}
+	readFactoryFiles(t, dir, rels...)
+}
+
+// TestInitFactoryMeasuresBudgets checks delivery notes in the ledger before
+// the first run move the delivery budget to the measured median, rounded up
+// to the whole minute, and land in the baseline.
+func TestInitFactoryMeasuresBudgets(t *testing.T) {
+	t.Parallel()
+	dir := initFactoryRepo(t)
+	for _, e := range []Event{
+		{TS: "2026-12-01T11:00:00Z", Kind: "note", GoalID: "g1", Note: "delivery: pr ok"},
+		{TS: "2026-12-01T11:02:30Z", Kind: "note", GoalID: "g1", Note: "delivery: met"},
+		{TS: "2026-12-01T12:00:00Z", Kind: "note", GoalID: "g2", Note: "delivery: pr ok"},
+		{TS: "2026-12-01T12:02:30Z", Kind: "note", GoalID: "g2", Note: "delivery: met"},
+	} {
+		if err := AppendEvent(dir, e); err != nil {
+			t.Fatalf("AppendEvent: %v", err)
+		}
+	}
+
+	setup, err := InitFactory(dir, false)
+	if err != nil {
+		t.Fatalf("InitFactory: %v", err)
+	}
+	const want = "delivery 2m -> 3m, the median of 2 deliveries"
+	var budgets *FactoryStep
+	for i := range setup.Steps {
+		if setup.Steps[i].Name == "budgets" {
+			budgets = &setup.Steps[i]
+		}
+	}
+	if budgets == nil || budgets.Result != "set" || budgets.Detail != want {
+		t.Errorf("budgets step = %+v, want set %q", budgets, want)
+	}
+	cfg, _, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	for _, w := range cfg.Workshops {
+		if w.Name == "delivery" && w.Budget != "3m" {
+			t.Errorf("delivery budget = %q, want 3m", w.Budget)
+		}
+		if w.Name == "build" && w.Budget != "5m" {
+			t.Errorf("build budget = %q, want the default 5m", w.Budget)
+		}
+	}
+	baseline := readFactoryFiles(t, dir, ".flywheel/retro/baseline.json")[".flywheel/retro/baseline.json"]
+	if !strings.Contains(baseline, `"deliveries": 2`) || !strings.Contains(baseline, `"delivery_p50": 150`) {
+		t.Errorf("baseline lacks the two deliveries of 150s:\n%s", baseline)
 	}
 }

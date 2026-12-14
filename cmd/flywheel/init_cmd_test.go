@@ -77,7 +77,7 @@ func TestInitFactoryFlag(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init --factory = %d\n%s", code, out)
 	}
-	for _, want := range []string{"factory: workshops set", "next:\n  flywheel goal add"} {
+	for _, want := range []string{"factory: workshops set", "factory: scaffold written", "factory: baseline written", "next:\n", "\n  flywheel goal add"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("init --factory output lacks %q:\n%s", want, out)
 		}
