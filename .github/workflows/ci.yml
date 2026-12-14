@@ -28,23 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
-      # Windows runners keep TEMP and the Go cache on C:, which is much slower
-      # than the D: drive the workspace lives on. The tests are git- and
-      # temp-dir-heavy, so move both before setup-go computes its cache paths
-      # (issue #440).
-      - name: Temp and Go cache on the fast drive (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $tmp = Join-Path "${{ runner.temp }}" "tmp"
-          $cache = Join-Path "${{ runner.temp }}" "gocache"
-          New-Item -ItemType Directory -Force $tmp, $cache | Out-Null
-          "TEMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          "TMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          "GOCACHE=$cache" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -58,13 +44,53 @@ jobs:
       # only show as a rare flake (issue #440). -race needs cgo, which the
       # Linux runner has.
       - name: go test
-        if: runner.os != 'Linux'
+        if: runner.os == 'macOS'
         run: go test -timeout 20m ./...
       - name: go test -race
         if: runner.os == 'Linux'
         env:
           CGO_ENABLED: "1"
         run: go test -race -timeout 20m ./...
+
+  # Windows runs the suite in bash, split four ways: the same go test takes
+  # about 3x longer as a pwsh step (measured on #1022), and internal/flywheel
+  # alone is the long pole. scripts/ci-test-shard.sh puts every top-level test
+  # of internal/flywheel in exactly one shard and the other packages in shard 1.
+  test-windows:
+    name: test (windows-latest, shard ${{ matrix.shard }}/4)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Windows runners keep TEMP and the Go cache on C:, which is much slower
+      # than the D: drive the workspace lives on. The tests are git- and
+      # temp-dir-heavy, so move both before setup-go computes its cache paths
+      # (issue #440).
+      - name: Temp and Go cache on the fast drive (Windows)
+        shell: pwsh
+        run: |
+          $tmp = Join-Path "${{ runner.temp }}" "tmp"
+          $cache = Join-Path "${{ runner.temp }}" "gocache"
+          New-Item -ItemType Directory -Force $tmp, $cache | Out-Null
+          "TEMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "TMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "GOCACHE=$cache" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # stdlib only, so there is no go.sum to key the cache on (issue #440)
+          cache-dependency-path: go.mod
+      - if: matrix.shard == 1
+        run: go vet ./...
+      - name: go test (shard)
+        run: bash scripts/ci-test-shard.sh ${{ matrix.shard }} 4
 
   scale:
     runs-on: ubuntu-latest
@@ -158,7 +184,7 @@ jobs:
   release-pr-status:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [test, scale, checks]
+    needs: [test, test-windows, scale, checks]
     if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release-please--')
     permissions:
       statuses: write
@@ -174,5 +200,5 @@ jobs:
           for r in $RESULTS; do
             [ "$r" = success ] || state=failure
           done
-          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}"             -f state="$state" -f context="ci (release PR)" -f target_url="$URL"             -f description="test, scale and checks: $RESULTS"
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}"             -f state="$state" -f context="ci (release PR)" -f target_url="$URL"             -f description="test, test-windows, scale and checks: $RESULTS"
           echo "ci (release PR): $state ($RESULTS)"
