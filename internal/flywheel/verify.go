@@ -616,65 +616,11 @@ func attestedEvidence(events []Event, task, tree string) string {
 	return ev
 }
 
-// readingsOutcome is how a T3 readings check for one inspected pass ended.
-type readingsOutcome int
-
-const (
-	// readingsOK: every gate and owns_checked reading exists on the ledger's
-	// own evidence, or the issue #218 relaxation qualifies another tree.
-	readingsOK readingsOutcome = iota
-	// readingsViolation: the tree resolves in this repository and no reading
-	// qualifies; the pass broke T3.
-	readingsViolation
-	// readingsInconclusive: the tree cannot be resolved in any repository this
-	// verifier can see, so the relaxation cannot be evaluated and a violation
-	// is not established (issue #244).
-	readingsInconclusive
-)
-
-// readingsOutcomeFor classifies one pass's T3 check. An empty tree cannot name
-// an object in any repository: it is a malformed record, so it is classified a
-// violation before the strict readings check and before any repository lookup —
-// an inconclusive result reported as a failure is a bug, and a violation
-// quietly downgraded to inconclusive is worse. The strict check runs next and
-// needs no git: a complete reading on the ledger's own evidence is readingsOK
-// even when the tree is gone (issue #244). Only when the strict check fails and
-// the tree cannot be resolved is the result readingsInconclusive; an
-// unresolvable tree must never be reported as a violation, and a violation
-// must never be downgraded to inconclusive when the tree is there to check. An
-// operational git failure — an invalid workdir or an unreadable repository — is
-// an error, not a verdict (issue #244).
+// readingsOutcomeFor classifies one pass's T3 check for ruleT3 through
+// classifyReadings, which owns the rule and its outcome constants (inspect.go).
 func readingsOutcomeFor(wd string, events []Event, header BriefHeader, task, tree string, after time.Time) (readingsOutcome, error) {
-	if tree == "" {
-		return readingsViolation, nil
-	}
-	// As readingsForPass: markers (issue #698) or paths outside owns on the
-	// latest owns reading of tree are never excused by an older clean one or
-	// by the issue #218 relaxation.
-	if _, found := markersRefusal(events, task, tree, after); found {
-		return readingsViolation, nil
-	}
-	if _, found := outsideRefusal(events, task, tree, after); found {
-		return readingsViolation, nil
-	}
-	if allReadings(events, header, task, tree, after) {
-		return readingsOK, nil
-	}
-	exists, err := treeExists(wd, tree)
-	if err != nil {
-		return readingsViolation, err
-	}
-	if !exists {
-		return readingsInconclusive, nil
-	}
-	_, ok, err := relaxedReadingTree(wd, events, header, task, tree, after)
-	if err != nil {
-		return readingsViolation, err
-	}
-	if ok {
-		return readingsOK, nil
-	}
-	return readingsViolation, nil
+	outcome, _, err := classifyReadings(wd, events, header, task, tree, after)
+	return outcome, err
 }
 
 // latestFinishedBefore returns the latest finished event's timestamp for task
