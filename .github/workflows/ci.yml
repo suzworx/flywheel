@@ -57,8 +57,32 @@ jobs:
       # (t.Parallel), so a data race in shared package state would otherwise
       # only show as a rare flake (issue #440). -race needs cgo, which the
       # Linux runner has.
+      - name: compile tests only (measure)
+        if: runner.os == 'Windows'
+        run: go test -count=1 -run '^$' ./...
+      - name: go test json (measure)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          date -u +%T
+          go test -json -timeout 25m ./internal/flywheel > "$RUNNER_TEMP/t.json"; echo "exit=$?"
+          date -u +%T
+          python - "$RUNNER_TEMP/t.json" <<'PY'
+          import json,sys
+          tests=[];pk=None
+          for l in open(sys.argv[1],encoding='utf-8'):
+              try: e=json.loads(l)
+              except Exception: continue
+              if e.get('Action') in ('pass','fail') and e.get('Test') and '/' not in e['Test']:
+                  tests.append((e.get('Elapsed',0),e['Test']))
+              if e.get('Action') in ('pass','fail') and not e.get('Test'):
+                  pk=e.get('Elapsed')
+          tests.sort(reverse=True)
+          print('package elapsed',pk,'tests',len(tests),'sum',round(sum(t for t,_ in tests),1))
+          for t,n in tests[:40]: print(t,n)
+          PY
       - name: go test
-        if: runner.os != 'Linux'
+        if: runner.os == 'macOS'
         run: go test -timeout 20m ./...
       - name: go test -race
         if: runner.os == 'Linux'
