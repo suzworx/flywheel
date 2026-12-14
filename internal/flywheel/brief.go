@@ -129,6 +129,10 @@ type BriefHeader struct {
 	// lowercased, the last one winning (issue #475): routing scores models per
 	// kind. flywheel lint checks it against lint.kinds.
 	Kind string `json:",omitempty"`
+	// BuiltBy is the `built-by:` line trimmed, the first one winning: "lead"
+	// plus the reason (`built-by: lead: CDP pipe needs syscalls`) for a unit
+	// the lead builds itself with no worker (declaredLeadBuilt, lead-declared).
+	BuiltBy string `json:",omitempty"`
 	// Workshop is the `workshop:` line trimmed and lowercased, the last one
 	// winning: the workshop (docs/design/workshops.md) the unit runs in.
 	// flywheel lint checks it against the configured workshops.
@@ -345,6 +349,10 @@ func ParseBriefHeaderBytes(b []byte) (BriefHeader, error) {
 			h.Line = val
 		case "kind":
 			h.Kind = strings.ToLower(val)
+		case "built-by":
+			if h.BuiltBy == "" {
+				h.BuiltBy = val
+			}
 		case "workshop":
 			h.Workshop = strings.ToLower(val)
 			if val == "" {

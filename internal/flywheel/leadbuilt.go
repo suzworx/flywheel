@@ -25,6 +25,19 @@ func leadBuilt(events []Event, task string) bool {
 	return !dispatched
 }
 
+// declaredLeadBuilt reports whether the brief declares its unit lead-built
+// (`built-by: lead: <reason>`, lead-declared): such a unit is treated as
+// normal work, not capped as a quiet lead build. ok for "lead", "lead:..." and
+// "lead ..." (any case); reason is the text after "lead" with leading ':',
+// '-' and spaces trimmed.
+func declaredLeadBuilt(h BriefHeader) (reason string, ok bool) {
+	low := strings.ToLower(h.BuiltBy)
+	if low != "lead" && !strings.HasPrefix(low, "lead:") && !strings.HasPrefix(low, "lead ") {
+		return "", false
+	}
+	return strings.TrimLeft(h.BuiltBy[len("lead"):], ": -"), true
+}
+
 // leadBuiltMark is the mark factory and recover show for a lead-built unit
 // (issue #722): "built by lead, <n> changed lines" (plus ", exception: <why>")
 // from the latest inspected event after the latest planned one when it has

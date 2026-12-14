@@ -416,6 +416,10 @@ func ValidateTask(dir, task string, o ValidateOptions) (GaugeResult, error) {
 	// every gate sees the unit's base as FLYWHEEL_BASE (issue #470): the
 	// attempt commit has already moved HEAD past the unit's work.
 	base := UnitBase(events, task)
+	// a lead-built unit (lead-declared) has no dispatched base: use its planned one.
+	if base == "" && leadBuilt(events, task) {
+		base = leadBuiltBase(events, task)
+	}
 	// a vs-base gate (issue #788) carries the brief's fail-match and
 	// needs-state into its base worktree; nil for any other gate. It compares
 	// against leadBuiltBase: a lead-built unit has no dispatched base, only
