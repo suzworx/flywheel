@@ -990,6 +990,13 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 - Carries: `task`, `workshop` (the one that let it through), `note`, optionally `from`. A configured
   `workshops` list refuses another name (exit 1). Changes no status; the factory view counts
   escapes per workshop.
+- The clock: `flywheel clock <goal>` reads a goal's units (planned with its `goal_id`, plus the
+  goal's `required` tasks), each unit's workshop from its `header.Workshop` (`build` when empty),
+  and `note` events on the goal or its units as marks whose `<workshop>:` prefix places them. A
+  workshop over its configured `budget` appends one `signal` event with `signal`
+  `workshop-over` on the unit that closed the workshop's span, `note` `goal <goal>: workshop
+  <name> <total> over budget <budget>`, once per goal and workshop (`--no-signal` appends none).
+  `retro`, `improvement`, `improvement_outcome` and `workshop-over` events never count toward a span.
 
 ### `rebased`
 - Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
