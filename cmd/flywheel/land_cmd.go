@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("land", "record a landing for a passed task", runLand)
-	registerHelp("land", landUsageLine, func() *flag.FlagSet { fs, _ := landFlags(); return fs })
+	registerOptions("land", landUsageLine, landFlags)
 }
 
 // landOptions holds the parsed land flags.

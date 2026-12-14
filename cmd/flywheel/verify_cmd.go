@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("verify", "verify tasks against the poka-yoke rules", runVerify)
-	registerHelp("verify", "flywheel verify [<task>...] [--all] [--json] [--log] [--shipped] [--dir DIR] [--workdir PATH]", func() *flag.FlagSet { fs, _ := verifyFlags(); return fs })
+	registerOptions("verify", "flywheel verify [<task>...] [--all] [--json] [--log] [--shipped] [--dir DIR] [--workdir PATH]", verifyFlags)
 }
 
 // verifyOptions holds the parsed verify flags.

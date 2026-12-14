@@ -25,7 +25,7 @@ const reviewUsageLine = "usage: flywheel review <task> --verdict pass|correct|re
 
 func init() {
 	register("review", "re-run a task's gates in an isolated worktree, or run the review agent (--agent)", runReview)
-	registerHelp("review", reviewUsageLine[len("usage: "):], func() *flag.FlagSet { fs, _ := reviewFlags(); return fs })
+	registerOptions("review", reviewUsageLine[len("usage: "):], reviewFlags)
 }
 
 // reviewOptions holds the parsed review flags.

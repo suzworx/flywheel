@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("handoff", "print the handoff summary for a new head", runHandoff)
-	registerHelp("handoff", "flywheel handoff [--dir DIR] [--stdout]", func() *flag.FlagSet { fs, _ := handoffFlags(); return fs })
+	registerOptions("handoff", "flywheel handoff [--dir DIR] [--stdout]", handoffFlags)
 }
 
 // handoffOptions holds the parsed handoff flags.

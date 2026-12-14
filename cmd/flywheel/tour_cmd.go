@@ -22,7 +22,7 @@ import (
 
 func init() {
 	register("tour", "run the Design workshop's gauge tour on a prototype in a headless browser and record its counts", runTour)
-	registerHelp("tour", tourSynopsis, func() *flag.FlagSet { fs, _ := tourFlags(); return fs })
+	registerOptions("tour", tourSynopsis, tourFlags)
 }
 
 // tourSynopsis is tour's usage line, shared by help and the usage error.

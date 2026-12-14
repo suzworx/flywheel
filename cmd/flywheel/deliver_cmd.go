@@ -19,7 +19,7 @@ const deliverUsageLine = "flywheel deliver <goal> [--branch NAME] [--title TEXT]
 
 func init() {
 	register("deliver", "take a goal from its branch to a verified deployed build: open or reuse the PR, wait for CI of deliver.ci_workflow, merge, run deliver.deploy, deliver.smoke and the deliver.verify check, and set the goal met", runDeliver)
-	registerHelp("deliver", deliverUsageLine, func() *flag.FlagSet { fs, _ := deliverFlags(); return fs })
+	registerOptions("deliver", deliverUsageLine, deliverFlags)
 }
 
 // deliverRun is the seam deliverMain calls; tests swap it for a fake.

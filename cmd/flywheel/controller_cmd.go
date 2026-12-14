@@ -15,7 +15,7 @@ import (
 
 func init() {
 	register("controller", "run the controller loop: lock, reconcile, mark lost and blocked, resume rate-limited units", runController)
-	registerHelp("controller", "flywheel controller [--once] [--interval D] [--health-every D] [--dir DIR] [--now RFC3339]", func() *flag.FlagSet { fs, _ := controllerFlags(); return fs })
+	registerOptions("controller", "flywheel controller [--once] [--interval D] [--health-every D] [--dir DIR] [--now RFC3339]", controllerFlags)
 }
 
 // controllerOptions holds the parsed controller flags.

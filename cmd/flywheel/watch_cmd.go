@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("watch", "print the factory's events as readable lines while agents work", runWatch)
-	registerHelp("watch", "flywheel watch [--once] [--last N] [--interval D] [--dir DIR]", func() *flag.FlagSet { fs, _ := watchFlags(); return fs })
+	registerOptions("watch", "flywheel watch [--once] [--last N] [--interval D] [--dir DIR]", watchFlags)
 }
 
 // watchOptions holds the parsed watch flags.

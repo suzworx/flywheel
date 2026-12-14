@@ -20,7 +20,7 @@ import (
 
 func init() {
 	register("browser", "drive a headless browser: open, snapshot, click, type, eval, screenshot or run a script; every step is a ledger event of a unit whose brief has tools: browser", runBrowser)
-	registerHelp("browser", browserSynopsis, func() *flag.FlagSet { fs, _ := browserFlags(); return fs })
+	registerOptions("browser", browserSynopsis, browserFlags)
 }
 
 // browserSynopsis is browser's usage line, shared by help and the usage error.

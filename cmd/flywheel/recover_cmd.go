@@ -14,7 +14,7 @@ import (
 
 func init() {
 	register("recover", "report where every unit is, whether the world matches the ledger, and the next safe action", runRecover)
-	registerHelp("recover", recoverUsageLine, func() *flag.FlagSet { fs, _ := recoverFlags(); return fs })
+	registerOptions("recover", recoverUsageLine, recoverFlags)
 }
 
 const recoverUsageLine = "flywheel recover [--json] [--apply] [--all] [--dormant-after DUR] [--session ID] [--dir DIR]"

@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("inspect", "inspect a task against the poka-yoke rules", runInspect)
-	registerHelp("inspect", inspectUsageLine, func() *flag.FlagSet { fs, _ := inspectFlags(); return fs })
+	registerOptions("inspect", inspectUsageLine, inspectFlags)
 }
 
 // inspectOptions holds the parsed inspect flags.

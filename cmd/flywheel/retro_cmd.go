@@ -23,7 +23,7 @@ const (
 
 func init() {
 	register("retro", "record the lead's retrospective on a landed unit (the agents, briefs or skills it changed, or none) and the improvements it opened or judged", runRetro)
-	registerHelp("retro", retroUsageLines(), func() *flag.FlagSet { fs, _ := retroFlags(); return fs })
+	registerOptions("retro", retroUsageLines(), retroFlags)
 	registerSubHelp("retro", "improve", func() *flag.FlagSet { fs, _ := retroImproveFlags(); return fs })
 	registerSubHelp("retro", "outcome", func() *flag.FlagSet { fs, _ := retroOutcomeFlags(); return fs })
 	registerSubHelp("retro", "improvements", func() *flag.FlagSet { fs, _ := retroImprovementsFlags(); return fs })

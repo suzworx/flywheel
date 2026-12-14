@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("gate", "exit 6 while work is left unjudged: finished units not inspected, untriaged signals", runGate)
-	registerHelp("gate", "flywheel gate [--json] [--dir DIR]", func() *flag.FlagSet { fs, _ := gateFlags(); return fs })
+	registerOptions("gate", "flywheel gate [--json] [--dir DIR]", gateFlags)
 }
 
 // gateOptions holds the parsed gate flags.

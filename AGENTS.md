@@ -72,7 +72,10 @@ into every worker's context; Claude Code reads CLAUDE.md, which imports this fil
   append-only; read only complete lines from files other processes append to.
 - Bind flags with `fs.StringVar(&o.x, ...)` (or keep the pointer and dereference after Parse);
   `o.x = *fs.String(...)` freezes the default and silently ignores the flag (it broke every
-  flag of four commands once). Commands share one flag definition between help and run.
+  flag of four commands once). Commands share one flag definition between help and run: register it with
+  `registerOptions(name, usage, xFlags)`, whose builder returns the FlagSet and its options; the
+  flag guards in cmd/flywheel/flags_test.go read every command from the registry, so a new command
+  needs no test entry.
 
 ## Commits and PRs
 

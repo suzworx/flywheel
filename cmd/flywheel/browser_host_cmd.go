@@ -17,7 +17,7 @@ import (
 
 func init() {
 	register("browser-host", "the native messaging host that lets flywheel drive the browser tabs you lend it", runBrowserHost)
-	registerHelp("browser-host", browserHostSynopsis, func() *flag.FlagSet { fs, _ := browserHostFlags(); return fs })
+	registerOptions("browser-host", browserHostSynopsis, browserHostFlags)
 }
 
 // browserHostSynopsis is browser-host's usage line, shared by help and the usage error.

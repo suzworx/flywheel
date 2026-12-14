@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("state", "derive and print flywheel state", runState)
-	registerHelp("state", "flywheel state [flags]", func() *flag.FlagSet { fs, _ := stateFlags(); return fs })
+	registerOptions("state", "flywheel state [flags]", stateFlags)
 }
 
 // stateOptions holds the parsed state flags.

@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("observe", "record a check only a person can make (an observe: line) on the unit's tree", runObserve)
-	registerHelp("observe", observeUsageLine, func() *flag.FlagSet { fs, _ := observeFlags(); return fs })
+	registerOptions("observe", observeUsageLine, observeFlags)
 }
 
 const observeUsageLine = "flywheel observe <task> --check N --result pass|fail --evidence REF --session S [--dir DIR]"

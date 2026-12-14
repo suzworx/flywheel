@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("feedback", "curate signals into learnings\n    add       record a learning\n    dismiss   dismiss a learning by id\n    regen     rebuild learnings.md from the log\n    export    write a sanitised report of undismissed learnings\n    submit    send the report upstream (consent-first)", runFeedback)
-	registerHelp("feedback", feedbackUsageLines(), func() *flag.FlagSet { fs, _ := feedbackFlags(); return fs })
+	registerOptions("feedback", feedbackUsageLines(), feedbackFlags)
 }
 
 // feedbackSeverities is the set of severities feedback add accepts.

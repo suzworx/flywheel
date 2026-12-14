@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("next", "print the reconciler's next actions", runNext)
-	registerHelp("next", "flywheel next [--dir DIR] [--now RFC3339] [--json]", func() *flag.FlagSet { fs, _ := nextFlags(); return fs })
+	registerOptions("next", "flywheel next [--dir DIR] [--now RFC3339] [--json]", nextFlags)
 }
 
 // nextOptions holds the parsed next flags.

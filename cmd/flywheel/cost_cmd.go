@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("cost", "sum finished and agent-reviewed events' tokens and cost per task and model", runCost)
-	registerHelp("cost", "flywheel cost [--dir DIR] [--json]", func() *flag.FlagSet { fs, _ := costFlags(); return fs })
+	registerOptions("cost", "flywheel cost [--dir DIR] [--json]", costFlags)
 }
 
 // costOptions holds the parsed cost flags.
