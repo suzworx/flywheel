@@ -57,35 +57,6 @@ jobs:
       # (t.Parallel), so a data race in shared package state would otherwise
       # only show as a rare flake (issue #440). -race needs cgo, which the
       # Linux runner has.
-      - name: A production command, pwsh (measure)
-        if: runner.os == 'Windows'
-        run: |
-          Get-Date -Format HH:mm:ss
-          go test -timeout 20m ./...
-          Get-Date -Format HH:mm:ss
-      - name: B all packages json, bash (measure)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          date -u +%T
-          go test -count=1 -json -timeout 25m ./... > "$RUNNER_TEMP/t.json"; echo "exit=$?"
-          date -u +%T
-          python - "$RUNNER_TEMP/t.json" <<'PY'
-          import json,sys
-          from datetime import datetime
-          first={};last={};done={};el={}
-          for l in open(sys.argv[1],encoding='utf-8'):
-              try: e=json.loads(l)
-              except Exception: continue
-              p=e.get('Package');t=e.get('Time','')[:26]
-              if not p or not t: continue
-              ts=datetime.fromisoformat(t.rstrip('Z'))
-              first.setdefault(p,ts)
-              if e.get('Test'): last[p]=ts
-              if e.get('Action') in('pass','fail') and not e.get('Test'): done[p]=ts; el[p]=e.get('Elapsed')
-          for p in first:
-              print(p,'start',first[p].time(),'lasttest',last.get(p) and last[p].time(),'pkgdone',done.get(p) and done[p].time(),'elapsed',el.get(p))
-          PY
       - name: go test
         if: runner.os == 'macOS'
         run: go test -timeout 20m ./...
@@ -94,6 +65,50 @@ jobs:
         env:
           CGO_ENABLED: "1"
         run: go test -race -timeout 20m ./...
+
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [pwsh-json, bash-plain, pwsh-plain-file]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Temp and Go cache on the fast drive
+        shell: pwsh
+        run: |
+          $tmp = Join-Path "${{ runner.temp }}" "tmp"
+          $cache = Join-Path "${{ runner.temp }}" "gocache"
+          New-Item -ItemType Directory -Force $tmp, $cache | Out-Null
+          "TEMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "TMP=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "GOCACHE=$cache" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - name: pwsh json
+        if: matrix.variant == 'pwsh-json'
+        run: |
+          Get-Date -Format HH:mm:ss
+          go test -json -timeout 25m ./internal/flywheel > "$env:RUNNER_TEMP/t.json"
+          Get-Date -Format HH:mm:ss
+          Select-String -Path "$env:RUNNER_TEMP/t.json" -Pattern '"Action":"(pass|fail)","Package":"[^"]*","Elapsed"' | Select-Object -Last 2
+      - name: bash plain
+        if: matrix.variant == 'bash-plain'
+        shell: bash
+        run: |
+          date -u +%T
+          go test -timeout 25m ./internal/flywheel
+          date -u +%T
+      - name: pwsh plain to file
+        if: matrix.variant == 'pwsh-plain-file'
+        run: |
+          Get-Date -Format HH:mm:ss
+          go test -timeout 25m ./internal/flywheel > "$env:RUNNER_TEMP/out.txt"
+          Get-Date -Format HH:mm:ss
+          Get-Content "$env:RUNNER_TEMP/out.txt" -Tail 3
 
   scale:
     runs-on: ubuntu-latest
