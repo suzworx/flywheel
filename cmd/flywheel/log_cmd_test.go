@@ -579,9 +579,11 @@ func TestLogWithdrawn(t *testing.T) {
 	}
 }
 
-// TestLogPlannedBranchWarning checks --kind planned warns when branch fw/<id>
-// already exists (issue #479), names the worktree that has it checked out,
-// and --replan silences it.
+// TestLogPlannedBranchWarning checks --kind planned warns about branch fw/<id>
+// (issue #479) only when it holds work another root may own: a branch with
+// commits the integration branch lacks and no worktree holding it. A branch at
+// the integration branch's commit, or checked out in any worktree (the unit's
+// own sibling included), is silent; --replan silences the warning.
 func TestLogPlannedBranchWarning(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -594,6 +596,7 @@ func TestLogPlannedBranchWarning(t *testing.T) {
 		}
 	}
 	git("commit", "-q", "--allow-empty", "-m", "init")
+	git("branch", "-M", "main") // the integration branch, whatever the host's default name
 	if err := os.WriteFile(filepath.Join(dir, "b.md"), []byte("brief\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -604,18 +607,27 @@ func TestLogPlannedBranchWarning(t *testing.T) {
 		t.Fatalf("no branch: exit %d, want 0 and no warning; stderr:\n%s", code, stderr)
 	}
 	git("branch", "fw/T")
-	const bare = "warning: branch fw/T already exists; another root may own this id (--replan silences this)"
-	if stderr, code := planned(); code != 0 || !strings.Contains(stderr, bare) {
-		t.Errorf("branch: exit %d, want 0 and %q; stderr:\n%s", code, bare, stderr)
+	if stderr, code := planned(); code != 0 || strings.Contains(stderr, "fw/T") {
+		t.Errorf("branch at main: exit %d, want 0 and no warning; stderr:\n%s", code, stderr)
 	}
-	sib := filepath.Join(t.TempDir(), "sibling-root")
-	git("worktree", "add", "-q", sib, "fw/T")
-	if stderr, code := planned(); code != 0 || !strings.Contains(stderr, "warning: branch fw/T already exists (checked out in ") ||
-		!strings.Contains(stderr, "sibling-root); another root may own this id (--replan silences this)") {
-		t.Errorf("checked out: exit %d, want 0 and a warning naming %s; stderr:\n%s", code, sib, stderr)
+	// One commit on fw/T that main lacks, made without checking the branch out.
+	sha, err := exec.Command("git", "-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.com",
+		"commit-tree", "fw/T^{tree}", "-p", "fw/T", "-m", "work").Output()
+	if err != nil {
+		t.Fatalf("git commit-tree: %v", err)
+	}
+	git("update-ref", "refs/heads/fw/T", strings.TrimSpace(string(sha)))
+	const warn = "warning: branch fw/T already exists with 1 commit(s) not on main and no worktree holds it; another root may own this id (--replan silences this)"
+	if stderr, code := planned(); code != 0 || !strings.Contains(stderr, warn) {
+		t.Errorf("extra commit: exit %d, want 0 and %q; stderr:\n%s", code, warn, stderr)
 	}
 	if stderr, code := planned("--replan"); code != 0 || strings.Contains(stderr, "fw/T") {
 		t.Errorf("--replan: exit %d, want 0 and no warning; stderr:\n%s", code, stderr)
+	}
+	sib := filepath.Join(t.TempDir(), "sibling-root")
+	git("worktree", "add", "-q", sib, "fw/T")
+	if stderr, code := planned(); code != 0 || strings.Contains(stderr, "fw/T") {
+		t.Errorf("checked out in %s: exit %d, want 0 and no warning; stderr:\n%s", sib, code, stderr)
 	}
 }
 

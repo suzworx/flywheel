@@ -148,10 +148,13 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   attempt, rc, reason, verdict, model and stale list so the floor shows a clean `planned` row. The
   attempt count and every earlier event stay, so the next `flywheel run` numbers after the old
   attempts. Branches are shared by every worktree of a repository, so when branch `fw/<task>`
-  already exists `flywheel log` also warns that another flywheel root may own the id (issue #479):
-  `warning: branch fw/<id> already exists (checked out in <path>); another root may own this id
-  (--replan silences this)`, the parenthesised path only when a worktree other than this root's own
-  task worktree has it checked out. It runs read-only git only, and none outside a repository.
+  already exists with commits the integration branch lacks and no worktree has it checked out,
+  `flywheel log` also warns that another flywheel root may own the id (issue #479): `warning: branch
+  fw/<id> already exists with <n> commit(s) not on <integration> and no worktree holds it; another
+  root may own this id (--replan silences this)`. A branch some worktree holds (the lead's own
+  sibling worktree for this unit, made before planning, included) or one with no commits of its own
+  is not warned about; an unknown integration branch keeps a plainer warning. It runs read-only git
+  only, and none outside a repository.
   Take a duplicate plan back with a `withdrawn` event. `flywheel run --worktree` on such an id
   fails naming that worktree.
 
