@@ -2064,7 +2064,10 @@ gates (exit 5) without touching the log's legality.
   exists on the current tree, the reading may be taken on another tree `T` whose difference from
   the current tree lies entirely **outside the unit**'s `owns:` — every one of the task's readings
   must come from that same `T`, and the recorded `inspected` event's note then names `T` (`; reading
-  from tree <T> (diff outside owns)`). This is sound because every file the unit owns is
+  from tree <T> (diff outside owns)`). The relaxation never applies once the current tree has its
+  own owns reading that found paths outside owns, conflict markers or dropped lines: the latest
+  `owns_checked` on a tree wins over any older clean one, on that tree or another, and `inspect`
+  and `verify` both refuse with the outside-owns T3 refusal. This is sound because every file the unit owns is
   byte-identical between the measured tree and the inspected one, so the unit's own work *was*
   measured; it costs a little because a gate broader than the owned files could be broken by a
   neighbour's later change, and T3 accepts that risk deliberately — the alternative is that correct
