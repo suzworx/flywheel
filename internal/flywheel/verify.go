@@ -104,6 +104,49 @@ func allTasks(events []Event) []string {
 	return out
 }
 
+// RecentTasks lists, in first-seen order, the tasks with a landed or inspected
+// event after since (events whose TS does not parse are skipped; a zero since
+// takes every such event). The default set of a bare `flywheel verify`.
+func RecentTasks(events []Event, since time.Time) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, e := range events {
+		if e.Task == "" || (e.Kind != "landed" && e.Kind != "inspected") || seen[e.Task] {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, e.TS)
+		if err != nil || (!since.IsZero() && !t.After(since)) {
+			continue
+		}
+		seen[e.Task] = true
+		out = append(out, e.Task)
+	}
+	return out
+}
+
+// LastReleaseTag returns the newest tag reachable from HEAD in dir matching
+// v[0-9]* (git describe --tags --abbrev=0 --match 'v[0-9]*') and its commit
+// time; ok is false when there is none or dir is not a repository.
+func LastReleaseTag(dir string) (tag string, at time.Time, ok bool) {
+	out, err := gitRead(dir, []string{"describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"})
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	tag = strings.TrimSpace(out)
+	if tag == "" {
+		return "", time.Time{}, false
+	}
+	when, err := gitRead(dir, []string{"log", "-1", "--format=%cI", tag})
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	at, err = time.Parse(time.RFC3339, strings.TrimSpace(when))
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	return tag, at, true
+}
+
 // verifyTask runs every rule for one task and returns the per-rule items.
 // workdir is the explicit --workdir for T3's tree resolution; when empty, each
 // inspected pass resolves its own repository from that pass's recorded
