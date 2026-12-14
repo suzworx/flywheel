@@ -109,8 +109,14 @@ have checked out, maps the build and test roles to the default worker (unless th
 expensive model), writes a `deliver` skeleton whose `ci_workflow` is the one workflow under
 `.github/workflows` when there is exactly one, writes the Tool room profile to
 `.flywheel/toolroom/profile.json`, and writes brief templates to `.flywheel/templates/test.txt` and
-`.flywheel/templates/build.txt`. It is idempotent: a value or file you already have is kept, and
-`--force` resets them. It prints each step and the commands that ship a first item.
+`.flywheel/templates/build.txt`. It also writes an agent per workshop to `.claude/agents/<workshop>-agent.md`
+and a `project-context` skill (one `<line>-context` skill per product line) under `.claude/skills/`,
+sets the delivery budget to the median of your past deliveries from the ledger, rounded up to the
+minute (the default `2m` when there are none), and writes the retro baseline to
+`.flywheel/retro/baseline.json`. Review and complete the agents and context packs before the first
+goal. It is idempotent: a value or file you already have is kept, and `--force` resets the config
+values and templates, but an agent or skill you edited is never overwritten, even with force. It
+prints each step and the commands that ship a first item.
 
 `flywheel config validate` checks each worker's model and fallback models against flywheel's
 list, so a lead runs it before a dispatch to catch a typo early. A claude model must be one of
