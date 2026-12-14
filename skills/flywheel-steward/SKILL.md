@@ -8,7 +8,7 @@ description: >-
   hold this persona.
 license: MIT
 metadata:
-  version: 0.86.0 # x-release-please-version
+  version: 0.87.0 # x-release-please-version
 ---
 
 # Flywheel Steward
