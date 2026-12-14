@@ -24,7 +24,7 @@ concurrency:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -57,29 +57,34 @@ jobs:
       # (t.Parallel), so a data race in shared package state would otherwise
       # only show as a rare flake (issue #440). -race needs cgo, which the
       # Linux runner has.
-      - name: compile tests only (measure)
+      - name: A production command, pwsh (measure)
         if: runner.os == 'Windows'
-        run: go test -count=1 -run '^$' ./...
-      - name: go test json (measure)
+        run: |
+          Get-Date -Format HH:mm:ss
+          go test -timeout 20m ./...
+          Get-Date -Format HH:mm:ss
+      - name: B all packages json, bash (measure)
         if: runner.os == 'Windows'
         shell: bash
         run: |
           date -u +%T
-          go test -json -timeout 25m ./internal/flywheel > "$RUNNER_TEMP/t.json"; echo "exit=$?"
+          go test -count=1 -json -timeout 25m ./... > "$RUNNER_TEMP/t.json"; echo "exit=$?"
           date -u +%T
           python - "$RUNNER_TEMP/t.json" <<'PY'
           import json,sys
-          tests=[];pk=None
+          from datetime import datetime
+          first={};last={};done={};el={}
           for l in open(sys.argv[1],encoding='utf-8'):
               try: e=json.loads(l)
               except Exception: continue
-              if e.get('Action') in ('pass','fail') and e.get('Test') and '/' not in e['Test']:
-                  tests.append((e.get('Elapsed',0),e['Test']))
-              if e.get('Action') in ('pass','fail') and not e.get('Test'):
-                  pk=e.get('Elapsed')
-          tests.sort(reverse=True)
-          print('package elapsed',pk,'tests',len(tests),'sum',round(sum(t for t,_ in tests),1))
-          for t,n in tests[:40]: print(t,n)
+              p=e.get('Package');t=e.get('Time','')[:26]
+              if not p or not t: continue
+              ts=datetime.fromisoformat(t.rstrip('Z'))
+              first.setdefault(p,ts)
+              if e.get('Test'): last[p]=ts
+              if e.get('Action') in('pass','fail') and not e.get('Test'): done[p]=ts; el[p]=e.get('Elapsed')
+          for p in first:
+              print(p,'start',first[p].time(),'lasttest',last.get(p) and last[p].time(),'pkgdone',done.get(p) and done[p].time(),'elapsed',el.get(p))
           PY
       - name: go test
         if: runner.os == 'macOS'
