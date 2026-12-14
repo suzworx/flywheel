@@ -58,6 +58,7 @@ var allFlagsFuncs = map[string]flagsAny{
 	"watch":        func() (*flag.FlagSet, any) { fs, o := watchFlags(); return fs, o },
 	"wait":         func() (*flag.FlagSet, any) { fs, o := waitFlags(); return fs, o },
 	"browser":      func() (*flag.FlagSet, any) { fs, o := browserFlags(); return fs, o },
+	"tour":         func() (*flag.FlagSet, any) { fs, o := tourFlags(); return fs, o },
 	"browser-host": func() (*flag.FlagSet, any) { fs, o := browserHostFlags(); return fs, o },
 	"desktop":      func() (*flag.FlagSet, any) { fs, o := desktopFlags(); return fs, o },
 	"shell":        func() (*flag.FlagSet, any) { fs, o := shellFlags(); return fs, o },
