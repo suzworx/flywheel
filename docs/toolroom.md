@@ -235,6 +235,7 @@ approved vendor/lint-skill 77aa01c9e2b3 changed
 - The state is `installed` (any install), else `approved` or `rejected` (the latest verdict), else `vetted`; the hash is the approved one, else the latest vetted one.
 - `changed` means the source tree no longer hashes to that hash: vet and approve it again before installing it.
 - Each install line ends `ok`, or `drift` when the installed tree no longer hashes to what was installed (an edit after install, or a deleted dir; rule R4).
+- `flywheel doctor` reports the same drift as warnings on stderr, one per drifted install, naming the reinstall command (`toolroom: <dest> drifted: installed <sha>, now <sha>; ...` or `toolroom: <dest> is missing: ...`); they do not change its exit code.
 - `--json` prints the items as a JSON array: `key`, `scanned`, `verdict`, `approved`, `session`, `source` (the source's hash now, `""` when it is missing), `changed`, `installs` (`dest`, `sha256`, `current`, `drift`) and `state`.
 - Exit codes: 0 printed (drift is information), 1 error, 2 usage.
 
