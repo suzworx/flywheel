@@ -181,7 +181,8 @@ of the PR's commits, in order; with none, a head branch `fw/<task>` names the on
 that task is planned in the ledger (epic #960); otherwise it refuses too. A merge commit that does not resolve locally exits
 8 (fetch the integration branch). Each unit is then attested on the merge commit with the PR url
 as evidence, inspected as a pass on that commit and landed, and prints `landed`, `skipped`
-(already landed on the merge commit, so a rerun is a no-op), or `refused`/`error` with the reason
+(already landed on the merge commit, so a rerun is a no-op; or landed on an earlier commit whose
+trailer the PR's branch still carries, e.g. a branch stacked on that unit, epic #960), or `refused`/`error` with the reason
 (an unknown task, a refusal of any step); one unit's failure never stops the next. It exits 0 when
 every unit landed or was skipped, 6 when any was refused, 1 on another error. A squash of a
 multi-unit PR holds every unit's paths, so each unit's attestation allows a changed path that
