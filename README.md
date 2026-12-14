@@ -228,7 +228,8 @@ view, each marked with what exists today, are on the [screens page](https://suzw
 - **Run** — the lead records each work order as an event with `flywheel log --kind planned`;
   `flywheel run` dispatches it to a worker through the `claude`, `codex`, `opencode` or `pi` adapter and
   records the run automatically. For parallel units `flywheel run --worktree` is the default: each
-  unit builds in its own `.flywheel/worktrees/<task>` on branch `fw/<task>`, against the main ledger.
+  unit builds in its own `.flywheel/worktrees/<task>` on branch `fw/<task>`, against the main ledger
+  (a sibling worktree on `fw/<task>` that the main ledger planned uses it too, without `--dir`).
   Each tree's worker, setup and gates get `FLYWHEEL_SLOT`, a per-tree number for ports and
   databases, so parallel units never share them (#697). A resource they must share (one local
   database, a fixed port) goes on a brief's `resources: e2e, dev-db` line: `flywheel validate`
