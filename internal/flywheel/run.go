@@ -1023,6 +1023,14 @@ func Run(dir string, o RunOptions) (res Result, err error) {
 	for _, g := range gates {
 		progress(o.Progress, o.Task+" "+attempt+" "+gateContentionLine(g))
 	}
+	// A first dispatch whose brief looks like another in-flight unit's
+	// (DuplicateWarnings): a warning, the dispatch goes on. A correction or
+	// resume carries no new plan, so it is not checked again.
+	if o.DeltaPath == "" && !o.Resume {
+		for _, w := range DuplicateWarnings(dir, events, o.Task, promptHeader, BriefTitle(promptB)) {
+			progress(o.Progress, o.Task+" "+attempt+" "+w)
+		}
+	}
 
 	if err := AppendEvent(dir, Event{
 		TS: "", Task: o.Task, Kind: "dispatched", Attempt: attempt, Increment: o.Increment,
