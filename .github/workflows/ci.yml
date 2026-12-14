@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [pwsh-json, bash-plain, pwsh-plain-file]
+        variant: [pwsh-json, bash-plain, pwsh-plain-file, pwsh-plain]
     steps:
       - uses: actions/checkout@v4
       - name: Temp and Go cache on the fast drive
@@ -102,6 +102,12 @@ jobs:
           date -u +%T
           go test -timeout 25m ./internal/flywheel
           date -u +%T
+      - name: pwsh plain
+        if: matrix.variant == 'pwsh-plain'
+        run: |
+          Get-Date -Format HH:mm:ss
+          go test -timeout 25m ./internal/flywheel
+          Get-Date -Format HH:mm:ss
       - name: pwsh plain to file
         if: matrix.variant == 'pwsh-plain-file'
         run: |
