@@ -75,7 +75,10 @@ git still works.*
   `flywheel run` dispatches it to a worker through the `claude`, `codex`, `opencode`, `pi` or `sim`
   adapter and records the run automatically. For parallel units `flywheel run --worktree` is the
   default: each unit builds in its own `.flywheel/worktrees/<task>` on branch `fw/<task>`, against
-  the main ledger. `--worktree --base REF` branches a new `fw/<task>` from REF, without checking
+  the main ledger; so does a sibling worktree on `fw/<task>` (`git worktree add -b fw/<task>
+  ../fw-<task>`) once the main ledger records the task, and `flywheel lint --probe --task <task>
+  --dir <sibling>` runs its gates there but records the probes in the main ledger.
+  `--worktree --base REF` branches a new `fw/<task>` from REF, without checking
   REF out. Without `--base` a new `fw/<task>` starts from `origin/<integration.branch>` (else the
   local branch) when `integration.branch` is set, and is refused when neither resolves; otherwise
   from the main checkout's HEAD, with a warning when HEAD carries commits `origin/main` lacks

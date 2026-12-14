@@ -58,7 +58,9 @@ func lintUsage(w io.Writer) {
 // with more than one brief).
 func runLint(args []string) {
 	fs, o := lintFlags()
-	pos, err := parseArgs(fs, args)
+	// parseFlags, not parseArgs: the ledger redirect must run after --dir is
+	// resolved below, so the original directory can still be probed.
+	pos, err := parseFlags(fs, args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
 		lintUsage(os.Stderr)
@@ -98,6 +100,15 @@ func runLint(args []string) {
 		if !sameAbs(o.dir, ".") {
 			fmt.Fprintf(os.Stderr, "lint: resolving paths against %s (the flywheel root); pass --dir to override\n", o.dir)
 		}
+	}
+	// The ledger redirect may move --dir to the main checkout (a task worktree
+	// or a sibling on fw/<task>). Probes then still run where the caller
+	// pointed --dir, and are recorded in the main ledger.
+	orig := o.dir
+	resolveLedgerDir(fs, os.Stderr)
+	if o.probe && o.workdir == "" && o.dir != orig {
+		o.workdir = orig
+		fmt.Fprintf(os.Stderr, "lint: probes run in %s and are recorded in %s\n", orig, o.dir)
 	}
 	if o.workdir != "" {
 		if msg := flywheel.ProbeWorkdirError(o.dir, o.workdir); msg != "" {
