@@ -479,10 +479,12 @@ var kinds = map[string]bool{
 	// Note (the defect) and optionally From (the workshop that found it).
 	"escape": true,
 	// tool_scanned records `flywheel toolroom vet` reading a fetched tree: Path
-	// the tree's key, SHA256 its tree hash. Task-less.
+	// the tree's key, SHA256 its tree hash, Session optional (the session that
+	// read the report, which approve refuses as the reviewer). Task-less.
 	"tool_scanned": true,
 	// tool_vetted records `flywheel toolroom approve` on a scanned tree: Path,
-	// SHA256, Verdict (approve or reject), Session and Note. Task-less.
+	// SHA256, Verdict (approve or reject), Session and Note; Reason is set only
+	// when the reviewer scanned the tree too (--same-session-reason). Task-less.
 	"tool_vetted": true,
 	// tool_installed records a vetted tree installed at its one Paths entry:
 	// Path, SHA256 and the install dir. Task-less.

@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	toolroomSubs["vet"] = toolroomSub{usage: "vet <path> [--json] [--dir DIR]", run: runToolroomVet}
+	toolroomSubs["vet"] = toolroomSub{usage: "vet <path> [--json] [--dir DIR] [--session S]", run: runToolroomVet}
 	// toolroom_cmd.go's init rendered the toolroom usage before this file's
 	// init added vet to toolroomSubs, so the help is rendered again here.
 	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
@@ -27,6 +27,7 @@ func runToolroomVet(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(io.Discard)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
 	dir := fs.String("dir", ".", "the repository whose ledger records the scan")
+	session := fs.String("session", "", "the session that read the report, or that authored the tree; approve refuses it as the reviewer")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		fmt.Fprintf(stderr, "flywheel toolroom vet: %v\n", err)
@@ -44,7 +45,7 @@ func runToolroomVet(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if info, err := os.Stat(filepath.Join(*dir, ".flywheel")); err == nil && info.IsDir() {
-		if err := flywheel.RecordToolScan(*dir, pos[0], rep.SHA256); err != nil {
+		if err := flywheel.RecordToolScan(*dir, pos[0], rep.SHA256, *session); err != nil {
 			fmt.Fprintf(stderr, "flywheel toolroom vet: %v\n", err)
 			return 1
 		}

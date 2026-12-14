@@ -75,7 +75,7 @@ func TestToolApproveNotVetted(t *testing.T) {
 func TestToolApproveRecorded(t *testing.T) {
 	t.Parallel()
 	dir, tree := toolRepo(t)
-	if err := RecordToolScan(dir, tree, mustTreeHash(t, tree)); err != nil {
+	if err := RecordToolScan(dir, tree, mustTreeHash(t, tree), ""); err != nil {
 		t.Fatal(err)
 	}
 	sha, err := ToolApprove(dir, ToolApproveOptions{Path: tree, Verdict: "reject", Session: "s1", Note: "network call"})
@@ -104,7 +104,7 @@ func TestToolApproveChangedSinceVet(t *testing.T) {
 	t.Parallel()
 	dir, tree := toolRepo(t)
 	vetted := mustTreeHash(t, tree)
-	if err := RecordToolScan(dir, tree, vetted); err != nil {
+	if err := RecordToolScan(dir, tree, vetted, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(tree, "SKILL.md"), []byte("# Skill\nchanged\n"), 0o644); err != nil {
@@ -125,7 +125,7 @@ func TestToolApproveChangedSinceVet(t *testing.T) {
 func TestToolApproveBadInput(t *testing.T) {
 	t.Parallel()
 	dir, tree := toolRepo(t)
-	if err := RecordToolScan(dir, tree, mustTreeHash(t, tree)); err != nil {
+	if err := RecordToolScan(dir, tree, mustTreeHash(t, tree), ""); err != nil {
 		t.Fatal(err)
 	}
 	cases := []ToolApproveOptions{

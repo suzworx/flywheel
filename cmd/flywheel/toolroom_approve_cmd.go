@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	toolroomSubs["approve"] = toolroomSub{usage: "approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR]", run: runToolroomApprove}
+	toolroomSubs["approve"] = toolroomSub{usage: "approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR] [--same-session-reason TEXT]", run: runToolroomApprove}
 	// Rendered again so the approve usage line appears in the toolroom help,
 	// as toolroom_vet_cmd.go does for vet.
 	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
@@ -21,6 +21,8 @@ type toolroomApproveOptions struct {
 	session string
 	note    string
 	dir     string
+	// sameSessionReason lets the session that scanned or authored the tree approve it.
+	sameSessionReason string
 }
 
 // toolroomApproveFlags defines approve's flags once, so help and run share them.
@@ -32,6 +34,7 @@ func toolroomApproveFlags() (*flag.FlagSet, *toolroomApproveOptions) {
 	fs.StringVar(&o.session, "session", "", "the reviewer's session")
 	fs.StringVar(&o.note, "note", "", "why the verdict was reached")
 	fs.StringVar(&o.dir, "dir", ".", "the repository whose ledger records the verdict")
+	fs.StringVar(&o.sameSessionReason, "same-session-reason", "", "why the session that vetted or authored the tree may approve it")
 	return fs, o
 }
 
@@ -62,7 +65,7 @@ func runToolroomApprove(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	sha, err := flywheel.ToolApprove(o.dir, flywheel.ToolApproveOptions{
-		Path: pos[0], Verdict: o.verdict, Session: o.session, Note: o.note,
+		Path: pos[0], Verdict: o.verdict, Session: o.session, Note: o.note, SameSessionReason: o.sameSessionReason,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "flywheel toolroom approve: %v\n", err)

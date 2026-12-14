@@ -26,13 +26,15 @@ func ToolPathKey(dir, path string) (string, error) {
 
 // RecordToolScan appends a tool_scanned event for the tree at path, whose tree
 // hash is sha, to the ledger in dir. Vet records every tree it reads this way,
-// so approve can refuse a tree that was never vetted or changed since.
-func RecordToolScan(dir, path, sha string) error {
+// so approve can refuse a tree that was never vetted or changed since. session
+// (optional) is the session that read the report or authored the tree; approve
+// refuses it as the reviewer (R2).
+func RecordToolScan(dir, path, sha, session string) error {
 	key, err := ToolPathKey(dir, path)
 	if err != nil {
 		return err
 	}
-	if err := AppendEvent(dir, Event{Kind: "tool_scanned", Path: key, SHA256: sha}); err != nil {
+	if err := AppendEvent(dir, Event{Kind: "tool_scanned", Path: key, SHA256: sha, Session: session}); err != nil {
 		return fmt.Errorf("record scan of %s: %w", path, err)
 	}
 	return nil
@@ -55,6 +57,9 @@ type ToolApproveOptions struct {
 	Verdict string
 	Session string
 	Note    string
+	// SameSessionReason, when set, lets Session approve a tree it scanned or
+	// authored (R2); it is recorded on the tool_vetted event as Reason.
+	SameSessionReason string
 }
 
 // ToolApprove records the reviewer's verdict on the tree at o.Path, bound to
@@ -93,7 +98,16 @@ func ToolApprove(dir string, o ToolApproveOptions) (string, error) {
 			"%s hashes %s now but was vetted at %s; run flywheel toolroom vet %s again and review the new report",
 			key, toolShort(sha), toolShort(scan.SHA256), o.Path)}
 	}
-	ev := Event{Kind: "tool_vetted", Path: key, SHA256: sha, Verdict: o.Verdict, Session: o.Session, Note: o.Note}
+	// R2: a session that scanned or authored the tree (any tool_scanned for the
+	// key, not only the latest) is not independent and may approve only with a reason.
+	for _, ev := range events {
+		if ev.Kind == "tool_scanned" && ev.Path == key && ev.Session == o.Session && o.SameSessionReason == "" {
+			return "", &RuleRefusal{Rule: "tool-reviewer-not-independent", Fix: fmt.Sprintf(
+				"session %s vetted %s; approve it from another session, or pass --same-session-reason TEXT to record why one session may",
+				o.Session, key)}
+		}
+	}
+	ev := Event{Kind: "tool_vetted", Path: key, SHA256: sha, Verdict: o.Verdict, Session: o.Session, Note: o.Note, Reason: o.SameSessionReason}
 	if err := AppendEvent(dir, ev); err != nil {
 		return "", fmt.Errorf("toolroom approve %s: %w", o.Path, err)
 	}

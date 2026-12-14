@@ -1747,16 +1747,19 @@ working exactly as before.
 - Written by: the CLI only, via `flywheel toolroom vet <path> [--dir DIR]` when `DIR` holds a
   `.flywheel/` directory (the Tool room, [docs/toolroom.md](toolroom.md)).
 - Carries: `path` (the tree's key: its path relative to `DIR` when inside it, else its absolute
-  path with forward slashes) and `sha256` (the tree hash the report showed). No task.
+  path with forward slashes), `sha256` (the tree hash the report showed) and, with `--session`,
+  `session` (the session that read the report or built the tree). No task.
 - Effect: no status change. `Validate` requires `path` and `sha256` and refuses a task.
 
 ### `tool_vetted`
 - Written by: the CLI only, via `flywheel toolroom approve <path> --verdict approve|reject
   --session S --note TEXT`, after hashing the tree again: refused with rule `tool-not-vetted` (no
   `tool_scanned` for its key) or `tool-changed-since-vet` (the hash differs from the latest
-  `tool_scanned`), exit 6, recording nothing.
+  `tool_scanned`) or `tool-reviewer-not-independent` (the reviewing session recorded a
+  `tool_scanned` for the key, rule R2, unless `--same-session-reason` is given), exit 6, recording
+  nothing.
 - Carries: `path` (the key), `sha256`, `verdict` (`approve` or `reject`), `session` (the
-  reviewer) and `note`. No task.
+  reviewer), `note` and, with `--same-session-reason`, `reason`. No task.
 - Effect: no status change. `Validate` requires all five and refuses a task. The latest
   `tool_vetted` for a key is the verdict `flywheel toolroom install` checks.
 
