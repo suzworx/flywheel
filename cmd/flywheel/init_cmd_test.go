@@ -67,3 +67,19 @@ func TestInitAdapterFlag(t *testing.T) {
 		t.Error("init --adapter nope wrote config.json")
 	}
 }
+
+// TestInitFactoryFlag checks `init --factory` sets the factory up after the
+// scaffold and prints each step and the next commands (epic #960).
+func TestInitFactoryFlag(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	out, code := runInitProcess(t, "--dir", dir, "--factory")
+	if code != 0 {
+		t.Fatalf("init --factory = %d\n%s", code, out)
+	}
+	for _, want := range []string{"factory: workshops set", "factory: scaffold written", "factory: baseline written", "next:\n", "\n  flywheel goal add"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("init --factory output lacks %q:\n%s", want, out)
+		}
+	}
+}

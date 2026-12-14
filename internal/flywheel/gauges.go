@@ -1034,7 +1034,8 @@ func attributeOutside(dir, task, wd string, events, fresh []Event, candidates []
 // binds nothing and is ignored: the lead declared one edit, not a permanent
 // exemption for the path (issue #258). Matching reuses ownsContains, the same
 // rule the sibling-task attribution uses. When several claims cover p, the
-// most recent one wins.
+// most recent one wins. A claim recorded with a Workdir covers p only when
+// that Workdir is wd itself, the unit's own tree (issue #362).
 func leadClaimingSession(wd string, events []Event, task, p string, reading time.Time) string {
 	return claimingSession(wd, events, p, reading, func(sess string) bool {
 		return workerSessionOf(task, events, sess)
@@ -1044,12 +1045,17 @@ func leadClaimingSession(wd string, events []Event, task, p string, reading time
 // claimingSession is leadClaimingSession with the worker guard supplied by
 // the caller: isWorker reports a session that may never count as the lead.
 // A lead_edit with a non-empty Workdir names paths in a sibling worktree
-// (claim-edit --worktree) and is skipped here: it never excuses the same
-// relative path in the tree being checked (issue #362).
+// (claim-edit --worktree) and is skipped unless that Workdir is wd itself, so
+// a sibling claim never excuses the same relative path in the tree being
+// checked (issue #362).
 func claimingSession(wd string, events []Event, p string, reading time.Time, isWorker func(sess string) bool) string {
 	sess := ""
+	own, err := filepath.Abs(wd)
 	for _, e := range events {
-		if e.Kind != "lead_edit" || e.Workdir != "" || !ownsContains(e.Owns, p) {
+		if e.Kind != "lead_edit" || !ownsContains(e.Owns, p) {
+			continue
+		}
+		if e.Workdir != "" && (err != nil || !isPathEqual(filepath.Clean(filepath.FromSlash(e.Workdir)), filepath.Clean(own))) {
 			continue
 		}
 		want, ok := e.Baseline[p]
@@ -1152,10 +1158,12 @@ func unlandedOwners(events []Event) []string {
 // worktreeOwner cannot see T in flight there. Any path in T's worktree is T's
 // work. A task worktree <L>/.flywheel/worktrees/<T> of ANOTHER ledger L is
 // read against L's own ledger the same way, returning "T (another ledger
-// <L>)" (issue #918); an unreadable L attributes nothing. Once T has landed
-// its paths are T's only while they match T's landed tree (landedTaskTree,
-// issue #937). Any other path is attributed by workdirTaskOwner when a
-// dispatched unit named it as its --workdir.
+// <L>)" (issue #918); an unreadable L attributes nothing. A sibling worktree
+// of the same repository checked out on fw/<T> (git worktree add -b fw/<T>
+// ../fw-<T>) is T's task worktree too while T is unlanded (epic #960). Once T
+// has landed its paths are T's only while they match T's landed tree
+// (landedTaskTree, issue #937). Any other path is attributed by
+// workdirTaskOwner when a dispatched unit named it as its --workdir.
 func taskWorktreeOwner(dir string, events []Event, wtPath string) string {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -1164,6 +1172,9 @@ func taskWorktreeOwner(dir string, events []Event, wtPath string) string {
 	root := filepath.Clean(filepath.Join(abs, ".flywheel", "worktrees"))
 	wt := filepath.Clean(wtPath)
 	if !isPathEqual(filepath.Dir(wt), root) {
+		if t := siblingTaskOwner(abs, wt, events); t != "" {
+			return t
+		}
 		if t := otherLedgerTaskOwner(wt); t != "" {
 			return t
 		}
@@ -1201,6 +1212,38 @@ func workdirTaskOwner(events []Event, wtPath string) string {
 		owner, at = t, i
 	}
 	return owner
+}
+
+// siblingTaskOwner returns T when wt is a worktree top level of abs's own
+// repository checked out on branch fw/<T>, and T is dispatched and unlanded in
+// events, else "" (epic #960). Any git error means wt is not a sibling.
+func siblingTaskOwner(abs, wt string, events []Event) string {
+	want, err := gitCommonDir(abs)
+	if err != nil {
+		return ""
+	}
+	got, err := gitCommonDir(wt)
+	if err != nil || !samePath(want, got) {
+		return ""
+	}
+	top, err := gitRead(wt, []string{"rev-parse", "--show-toplevel"})
+	if err != nil || !samePath(strings.TrimSpace(top), wt) {
+		return ""
+	}
+	branch, err := gitRead(wt, []string{"symbolic-ref", "-q", "--short", "HEAD"})
+	if err != nil {
+		return ""
+	}
+	t, ok := strings.CutPrefix(strings.TrimSpace(branch), "fw/")
+	if !ok {
+		return ""
+	}
+	for _, o := range unlandedOwners(events) {
+		if o == t {
+			return t
+		}
+	}
+	return ""
 }
 
 // otherLedgerTaskOwner returns "T (another ledger <L>)" when the cleaned wt

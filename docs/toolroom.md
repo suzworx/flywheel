@@ -216,3 +216,57 @@ It refuses (exit 6) when:
 The copy is made in a temporary directory beside the target and hashed again before it is moved into place, so a tree that changed during the copy is never installed.
 On success it prints `tool_installed <sha256> <dest>`.
 Exit codes: 0 installed, 1 error, 2 usage (no path, two paths, no `--as`), 6 refused.
+
+## Status
+
+```
+flywheel toolroom status [--json] [--dir DIR]
+```
+
+`status` reads the ledger and prints every Tool room item: one per tree key on any `tool_scanned`, `tool_vetted` or `tool_installed` event, sorted by key.
+
+```
+installed vendor/pdf-skill 3f9a0b1c2d4e
+  -> .flywheel/toolroom/skills/pdf ok
+approved vendor/lint-skill 77aa01c9e2b3 changed
+2 items, 0 drifted
+```
+
+- The state is `installed` (any install), else `approved` or `rejected` (the latest verdict), else `vetted`; the hash is the approved one, else the latest vetted one.
+- `changed` means the source tree no longer hashes to that hash: vet and approve it again before installing it.
+- Each install line ends `ok`, or `drift` when the installed tree no longer hashes to what was installed (an edit after install, or a deleted dir; rule R4).
+- `flywheel doctor` reports the same drift as warnings on stderr, one per drifted install, naming the reinstall command (`toolroom: <dest> drifted: installed <sha>, now <sha>; ...` or `toolroom: <dest> is missing: ...`); they do not change its exit code.
+- `--json` prints the items as a JSON array: `key`, `scanned`, `verdict`, `approved`, `session`, `source` (the source's hash now, `""` when it is missing), `changed`, `installs` (`dest`, `sha256`, `current`, `drift`) and `state`.
+- Exit codes: 0 printed (drift is information), 1 error, 2 usage.
+
+## Gaps
+
+```
+flywheel toolroom gaps [--json] [--dir DIR]
+```
+
+`gaps` reads the profile (`.flywheel/toolroom/profile.json` when it exists, else a fresh detection) and the tools the project has (its skills and agents, and every installed Tool room tree by its directory name), and lists per workshop which tool is present or missing.
+A rule is present when a tool name contains one of its words; it is a heuristic over names, so read the list as a prompt for the lead, not a verdict.
+
+| Workshop | Need | When | Words |
+| --- | --- | --- | --- |
+| planning | a planning agent or skill | always | `plan` |
+| design | a design-system skill | a UI is detected | `design` |
+| test | a test skill for each test runner | per detected test runner | `test`, the runner's name |
+| build | a skill for each stack | per detected stack | the stack's name |
+| qc | a review agent or skill | always | `review` |
+| qc | a UI capture tool | a UI is detected | `visual`, `screenshot`, `capture`, `playwright`, `browser` |
+| delivery | a CI workflow | always; present when CI is detected | |
+| delivery | a release or deploy skill | a deploy target is detected | `deploy`, `release`, `ship` |
+| operate | an observability skill | a deploy target is detected | `observ`, `monitor`, `logs` |
+
+Each line reads `<workshop> <missing|present> <need> (<evidence>)`, with ` -> <tool>` when present, then a count line. `--json` prints the gaps (`workshop`, `need`, `why`, `status`, `have`, `words`). Exit codes: 0 printed, 1 error, 2 usage.
+
+## Discover
+
+```
+flywheel toolroom discover [--dir DIR]
+```
+
+`discover` turns each missing gap into a search the lead can run: a `gh search repos "<query> claude skill" --limit 10` command and a github.com search URL.
+It only prints them: it fetches nothing and runs nothing, so a registry's content reaches the project only through `vet`, `approve` and `install`. Exit codes: 0 printed, 1 error, 2 usage.

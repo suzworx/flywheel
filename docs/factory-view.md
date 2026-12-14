@@ -4,6 +4,13 @@
 like k9s (issue #583). `flywheel factory --plain` redraws the plain floor instead, and
 `flywheel factory --once` (or `--json`) prints it once and exits; neither changes with this layout.
 
+With `workshops` configured ([features](features.md#product-lines-and-staffing)), the plain and
+`--once` floor print a `workshops` section after the product lines: one row per workshop with its
+budget, `items <n>[/<wip>]` (the items whose latest `transferred` event moved them there), the
+units in flight whose brief names it, its `skipped` and `escapes` counts, ` OVER WIP` when its
+items exceed its `wip` limit (rule W4), then the item ids. `--json` carries the same as
+`workshops`.
+
 ## The screen
 
 From top to bottom:

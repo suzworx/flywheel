@@ -163,3 +163,67 @@ func AppendWorkshopEvent(dir string, e Event) error {
 	}
 	return AppendEvent(dir, e)
 }
+
+// FloorWorkshop is one configured workshop on the floor.
+type FloorWorkshop struct {
+	Name    string
+	Budget  string   // the configured budget, "" when none
+	WIP     int      // configured limit, 0 = unlimited
+	Items   []string // items whose current workshop (ItemWorkshop) is Name, sorted
+	Units   int      // floor units in flight whose planned header names Name
+	Skipped int      // skipped events naming Name
+	Escapes int      // escape events naming Name
+	Over    bool     // WIP > 0 && len(Items) > WIP
+}
+
+// buildWorkshops returns one FloorWorkshop per configured workshop, in config
+// order, or nil when none is configured. Items are the distinct tasks of the
+// transferred events, each placed at its current workshop; a unit counts at the
+// workshop its latest planned or amended header names, unless it has landed or
+// been withdrawn or rejected (the terminal stages of stageOf).
+func buildWorkshops(cfg Config, events []Event, units []Unit) []FloorWorkshop {
+	if len(cfg.Workshops) == 0 {
+		return nil
+	}
+	out := make([]FloorWorkshop, 0, len(cfg.Workshops))
+	idx := map[string]int{}
+	for _, w := range cfg.Workshops {
+		idx[w.Name] = len(out)
+		out = append(out, FloorWorkshop{Name: w.Name, Budget: w.Budget, WIP: w.WIP})
+	}
+	header := map[string]string{}
+	seen := map[string]bool{}
+	for _, e := range events {
+		switch {
+		case e.Kind == "transferred" && !seen[e.Task]:
+			seen[e.Task] = true
+			if i, ok := idx[ItemWorkshop(events, e.Task)]; ok {
+				out[i].Items = append(out[i].Items, e.Task)
+			}
+		case e.Kind == "skipped":
+			if i, ok := idx[e.Workshop]; ok {
+				out[i].Skipped++
+			}
+		case e.Kind == "escape":
+			if i, ok := idx[e.Workshop]; ok {
+				out[i].Escapes++
+			}
+		}
+		if (e.Kind == "planned" || e.Kind == "amended") && e.Header != nil {
+			header[e.Task] = e.Header.Workshop
+		}
+	}
+	for _, u := range units {
+		if u.Stage == "landed" || u.Stage == "withdrawn" || u.Stage == "rejected" {
+			continue
+		}
+		if i, ok := idx[header[u.Task]]; ok {
+			out[i].Units++
+		}
+	}
+	for i := range out {
+		slices.Sort(out[i].Items)
+		out[i].Over = out[i].WIP > 0 && len(out[i].Items) > out[i].WIP
+	}
+	return out
+}

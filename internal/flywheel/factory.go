@@ -20,6 +20,7 @@ type Floor struct {
 	Refreshed    time.Time // the clock the floor was drawn at
 	Lines        []FloorLine
 	ProductLines []ProductLine
+	Workshops    []FloorWorkshop
 	Staffing     Staffing
 	Units        []Unit
 	Groups       []GroupState // reviewed groups (issue #420), from Derive
@@ -550,6 +551,7 @@ func (w *Watcher) Refresh(dir string, now time.Time) (Floor, error) {
 	fl := Floor{Dir: dir, Refreshed: now}
 	fl.Lines = buildLines(cfg, byModel)
 	fl.ProductLines = buildProductLines(cfg, units)
+	fl.Workshops = buildWorkshops(cfg, w.events, units)
 	fl.Staffing = buildStaffing(cfg, w.events)
 	if cfg.Review != nil && len(cfg.Review.Panel) > 0 {
 		dims := cfg.PanelDimensions()

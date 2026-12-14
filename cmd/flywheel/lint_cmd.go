@@ -12,14 +12,16 @@ import (
 
 func init() {
 	register("lint", "check brief files for problems\n    each line is labelled problem: or warning:, then a count line\n    --probe also runs each gate: once on the base tree (a failing gate warns, one that cannot start is a problem;\n      a full-suite gate failing while CI is green on that commit is a problem, rule host-dependent-gate, lint.probe_ci)\n    --task ID with --probe records each probe in the ledger, so validate and explain can tell a broken gate from broken work\n    without --probe, a kind: fix brief warns that run refuses it (rule red-first) until a red base probe is recorded with --probe --task\n    exit 1 on any problem; warnings alone exit 0", runLint)
-	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID]] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
+	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
 }
 
 // lintOptions holds the parsed lint flags.
 type lintOptions struct {
-	dir   string
-	probe bool
-	task  string
+	dir     string
+	probe   bool
+	task    string
+	workdir string
+	base    string
 }
 
 // lintFlags defines lint's flags once, so help and run share them.
@@ -30,6 +32,8 @@ func lintFlags() (*flag.FlagSet, *lintOptions) {
 	fs.StringVar(&o.dir, "dir", ".", "target directory (default: the nearest ancestor holding .flywheel/, else the git top level, else .)")
 	fs.BoolVar(&o.probe, "probe", false, "run each gate: once in the target directory after a clean lint")
 	fs.StringVar(&o.task, "task", "", "with --probe, record each probe as a gate_probed event for this task")
+	fs.StringVar(&o.workdir, "workdir", "", "with --probe, run the gates in this git working tree of the same repository (a unit's --workdir tree); probes are still recorded in --dir's ledger")
+	fs.StringVar(&o.base, "base", "", "resolve owns against REF's tree instead of the checkout or the integration ref (a unit stacked on an unmerged branch)")
 	return fs, o
 }
 
@@ -43,7 +47,7 @@ func sameAbs(a, b string) bool {
 
 // lintUsage prints the flywheel lint usage line.
 func lintUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: flywheel lint <brief>... [--probe [--task ID]] [--dir DIR]")
+	fmt.Fprintln(w, "usage: flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]")
 }
 
 // runLint implements `flywheel lint <brief>...`: lint each brief in the order
@@ -80,6 +84,11 @@ func runLint(args []string) {
 		lintUsage(os.Stderr)
 		os.Exit(2)
 	}
+	if o.workdir != "" && !o.probe {
+		fmt.Fprintf(os.Stderr, "flywheel lint: --workdir needs --probe\n")
+		lintUsage(os.Stderr)
+		os.Exit(2)
+	}
 	// Without --dir, owns and probes resolve from the flywheel root, so lint
 	// works from any subdirectory (issue #808).
 	dirSet := false
@@ -88,6 +97,13 @@ func runLint(args []string) {
 		o.dir = flywheel.LintDir(".")
 		if !sameAbs(o.dir, ".") {
 			fmt.Fprintf(os.Stderr, "lint: resolving paths against %s (the flywheel root); pass --dir to override\n", o.dir)
+		}
+	}
+	if o.workdir != "" {
+		if msg := flywheel.ProbeWorkdirError(o.dir, o.workdir); msg != "" {
+			fmt.Fprintf(os.Stderr, "flywheel lint: %s\n", msg)
+			lintUsage(os.Stderr)
+			os.Exit(2)
 		}
 	}
 	failed := false
@@ -104,7 +120,7 @@ func runLint(args []string) {
 // reports whether it had a problem or could not be read. It returns rather
 // than exiting, so runLint can lint every brief before it exits.
 func lintOne(o *lintOptions, brief string) bool {
-	res, err := flywheel.LintBrief(o.dir, brief)
+	res, err := flywheel.LintBriefBase(o.dir, brief, o.base)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
 		return true
@@ -115,7 +131,13 @@ func lintOne(o *lintOptions, brief string) bool {
 			fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
 			return true
 		}
-		probes := flywheel.ProbeGatesEnv(o.dir, header.Gates, header.NeedsEnv)
+		// The gates run in the unit's tree when --workdir names one, so the
+		// probe, its commit and the dirty-tree check all describe that tree.
+		tree := o.dir
+		if o.workdir != "" {
+			tree = o.workdir
+		}
+		probes := flywheel.ProbeGatesIn(o.dir, tree, header.Gates, header.NeedsEnv)
 		probeLint(os.Stderr, brief, probes, &res)
 		cfg, _, err := flywheel.LoadConfig(o.dir)
 		if err != nil {
@@ -125,12 +147,12 @@ func lintOne(o *lintOptions, brief string) bool {
 		if p := flywheel.RedFirstLintProblem(header.Kind, cfg.LintRedFirst(), probes); p != "" {
 			res.Problems = append(res.Problems, p)
 		}
-		probs, warns := flywheel.HostDependentGateFindings(o.dir, cfg.Lint, header.Owns, header.Gates, probes,
-			flywheel.HeadCommit(o.dir), cfg.LintProbeCI(), flywheel.GhIn(o.dir))
+		probs, warns := flywheel.HostDependentGateFindings(tree, cfg.Lint, header.Owns, header.Gates, probes,
+			flywheel.HeadCommit(tree), cfg.LintProbeCI(), flywheel.GhIn(o.dir))
 		res.Problems = append(res.Problems, probs...)
 		res.Warnings = append(res.Warnings, warns...)
 		if o.task != "" {
-			if err := flywheel.RecordGateProbes(o.dir, o.task, header.Gates, probes); err != nil {
+			if err := flywheel.RecordGateProbesFrom(o.dir, tree, o.task, header.Gates, probes); err != nil {
 				fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
 				return true
 			}

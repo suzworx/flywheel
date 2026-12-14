@@ -67,6 +67,8 @@ first line stops matching `^# flywheel protocol v`.
   - [`resource_wait`](#resource_wait)
   - [`worktree_discarded`](#worktree_discarded)
   - [`retro`](#retro)
+  - [`improvement`](#improvement)
+  - [`improvement_outcome`](#improvement_outcome)
   - [`recommitted`](#recommitted)
   - [`tool_scanned`](#tool_scanned)
   - [`tool_vetted`](#tool_vetted)
@@ -990,6 +992,13 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 - Carries: `task`, `workshop` (the one that let it through), `note`, optionally `from`. A configured
   `workshops` list refuses another name (exit 1). Changes no status; the factory view counts
   escapes per workshop.
+- The clock: `flywheel clock <goal>` reads a goal's units (planned with its `goal_id`, plus the
+  goal's `required` tasks), each unit's workshop from its `header.Workshop` (`build` when empty),
+  and `note` events on the goal or its units as marks whose `<workshop>:` prefix places them. A
+  workshop over its configured `budget` appends one `signal` event with `signal`
+  `workshop-over` on the unit that closed the workshop's span, `note` `goal <goal>: workshop
+  <name> <total> over budget <budget>`, once per goal and workshop (`--no-signal` appends none).
+  `retro`, `improvement`, `improvement_outcome` and `workshop-over` events never count toward a span.
 
 ### `rebased`
 - Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
@@ -1693,6 +1702,26 @@ working exactly as before.
   recorded as empty `paths`; there is no other marker for it.
 - Effect: no status change. `Validate` requires a task, a `session` and a `note`.
 
+### `improvement`
+- Written by: the CLI only, via `flywheel retro improve [--task T] [--goal G] --session S --cause TEXT
+  --change TEXT --metric NAME --expected N [--note TEXT]` (F4 of epic #960): one change a retro opened
+  for the cause of an overrun, with the number it should move. A `--task` with no `landed` event is
+  refused (exit 6, rule `retro-not-landed`), a `--goal` with no `goal` event too (exit 6, rule
+  `improvement-goal`); a missing required flag is usage (exit 2). Prints `improvement I-<n> recorded`.
+- Carries: `id` (`I-<n>`, one more than the log's improvements), `session`, `cause`, `change`,
+  `metric`, `expected` (a number), optionally `task`, `goal_id` and `note`.
+- Effect: no status change. `Validate` requires all of the above and rejects `cause`, `change`,
+  `metric`, `expected` or `measured` on any kind but `improvement` and `improvement_outcome`.
+
+### `improvement_outcome`
+- Written by: the CLI only, via `flywheel retro outcome <I-n> --session S (--kept | --dropped)
+  --measured N [--note TEXT]`, a later retro's verdict on an improvement with the metric's measured
+  number. An unknown id is refused (exit 6, rule `improvement-unknown`), an improvement already
+  kept or dropped too (exit 6, rule `improvement-closed`). `flywheel retro improvements
+  [--status open|kept|dropped] [--json]` lists every improvement with its latest outcome.
+- Carries: `id`, `session`, `verdict` (`kept` or `dropped`), `measured` (a number), optionally `note`.
+- Effect: no status change.
+
 ### `recommitted`
 - Written by: the CLI only, via `flywheel worktree commit <task> --session S [--note TEXT] [--dir
   DIR]` ([#897](https://github.com/suzworx/flywheel/issues/897)), the lead's recorded re-run of the
@@ -2387,6 +2416,8 @@ failed, 6 rule refusal, 8 inconclusive. The enforcing commands:
 | `flywheel land --group <group> --commit <sha>` | every member landed, or already landed on the commit | **6** — `RuleRefusal` naming T5 (a member not passed: nothing lands) or a member's `land --commit` refusal | 8 inconclusive, 2 usage (a task id, or `--merge`, `--by-lead`, `--exception`, `--correct`), 1 other error |
 | `flywheel land <task> --correct <sha> --reason TEXT --session S` | `land_corrected` recorded | **6** — `RuleRefusal` naming T5 (no landed event, the commit is already the effective one, or it fails land's commit checks) or T4 (a worker session) | 8 inconclusive (the commit does not resolve: run `git fetch`), 2 usage (a conflicting flag, or no --reason or --session), 1 other error |
 | `flywheel run <task>` | `rc == 0` and finish `reason` was `stop` | — | **3** silent (no output within the start timeout); **7** stalled (the run-file gap watchdog fired mid-stream, issue #158); **6** suspended (a `flywheel suspend --stop` stopped the worker, issue #572); **4** any other outcome (nonzero `rc`, or `reason` `length`/`error`/`start-failed`); 2 usage or no worker configured; 1 other error |
+
+`flywheel deliver <goal>` keeps its own codes for the delivery it drove: 0 delivered (every step ok or skipped, the goal set met), **3** CI on the PR head failed or timed out (`deliver.ci_workflow`'s newest run when set, else every check), **4** `deliver.deploy` failed, **5** `deliver.smoke` failed or the `deliver.verify` command failed or lacked its `expect` text, 2 usage, 1 any other error (a merge refused, an unknown goal, gh). Each step appends a `note` carrying the goal's `goal_id` and the text `delivery: <step> <result>[: <detail>]` (steps `pr`, `ci`, `merge`, `deploy`, `smoke`, `verify`, `met`; results `ok`, `skip`, `fail`), so `flywheel clock` counts the time in the delivery workshop; the `met` step appends a `goal` event with status `met`.
 
 `flywheel run`'s own codes (3, 4, 7, and 6 for `suspended`) are not part of the repo-wide list: they are
 `ExitCode`'s reading of one `Result`, keyed by exit number instead of by command, and `AGENTS.md`
