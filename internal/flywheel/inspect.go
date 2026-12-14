@@ -345,39 +345,78 @@ func requireReadings(dir, wd, task string, events []Event, tree string) readings
 	return readingsResult{currentTree: tree, refusal: readingsRefusal(events, header, task, tree, latest)}
 }
 
-// readingsForPass reports the tree a pass on tree may rely on after the
-// boundary: "" with ok when tree itself has a complete reading (today's rule),
-// another tree T with ok when the issue #218 relaxation qualifies it, or
-// ok=false when no reading qualifies. The strict reading check is pure event
-// matching and runs first: a complete reading on the ledger's own evidence is
-// a pass even when the tree can no longer be resolved in the repository (issue
-// #244). The relaxation re-checks the diff against the repository — the note
-// on an inspected event is never trusted. A tree that no longer exists in the
-// repository cannot be examined, so a pass on it never qualifies.
-// requireReadings and ruleT3 share this predicate, so inspect and verify
-// accept exactly the same set of passes.
-func readingsForPass(wd string, events []Event, header BriefHeader, task, tree string, after time.Time) (string, bool, error) {
+// readingsOutcome is how a T3 readings check for one inspected pass ended.
+type readingsOutcome int
+
+const (
+	// readingsOK: every gate and owns_checked reading exists on the ledger's
+	// own evidence, or the issue #218 relaxation qualifies another tree.
+	readingsOK readingsOutcome = iota
+	// readingsViolation: the tree resolves in this repository and no reading
+	// qualifies; the pass broke T3.
+	readingsViolation
+	// readingsInconclusive: the tree cannot be resolved in any repository this
+	// verifier can see, so the relaxation cannot be evaluated and a violation
+	// is not established (issue #244).
+	readingsInconclusive
+)
+
+// classifyReadings is the one T3 readings check, shared by inspect (through
+// readingsForPass) and verify (through readingsOutcomeFor and ruleT3), so both
+// accept exactly the same set of passes. It returns how the check ended for
+// tree and, when readingsOK, the tree a pass may rely on: "" when tree itself
+// has a complete reading (today's rule), or another tree T when the issue #218
+// relaxation qualifies it. An empty tree names no object in any repository, so
+// it is a violation before any reading or repository lookup. The strict reading
+// check is pure event matching and runs next: a complete reading on the
+// ledger's own evidence is readingsOK even when the tree can no longer be
+// resolved (issue #244). The relaxation re-checks the diff against the
+// repository — the note on an inspected event is never trusted. A tree that no
+// longer exists cannot be examined, so it is readingsInconclusive. An
+// operational git failure — an invalid workdir or an unreadable repository — is
+// an error, not a verdict (issue #244).
+func classifyReadings(wd string, events []Event, header BriefHeader, task, tree string, after time.Time) (readingsOutcome, string, error) {
+	if tree == "" {
+		return readingsViolation, "", nil
+	}
 	// The latest owns reading of tree wins over an older clean one: markers
 	// found once are never excused by a reading taken before the check (issue
-	// #698), and neither are paths outside owns (this unit), so the issue #218
+	// #698), and neither are paths outside owns (#1016), so the issue #218
 	// relaxation never applies while tree's latest owns reading has either.
 	if _, found := markersRefusal(events, task, tree, after); found {
-		return "", false, nil
+		return readingsViolation, "", nil
 	}
 	if _, found := outsideRefusal(events, task, tree, after); found {
-		return "", false, nil
+		return readingsViolation, "", nil
 	}
 	if allReadings(events, header, task, tree, after) {
-		return "", true, nil
+		return readingsOK, "", nil
 	}
 	exists, err := treeExists(wd, tree)
 	if err != nil {
-		return "", false, err
+		return readingsViolation, "", err
 	}
 	if !exists {
-		return "", false, nil
+		return readingsInconclusive, "", nil
 	}
-	return relaxedReadingTree(wd, events, header, task, tree, after)
+	other, ok, err := relaxedReadingTree(wd, events, header, task, tree, after)
+	if err != nil {
+		return readingsViolation, "", err
+	}
+	if ok {
+		return readingsOK, other, nil
+	}
+	return readingsViolation, "", nil
+}
+
+// readingsForPass reports the tree a pass on tree may rely on after the
+// boundary: "" with ok when tree itself has a complete reading, another tree T
+// with ok when the issue #218 relaxation qualifies it, or ok=false when no
+// reading qualifies. An inconclusive tree (one that no longer exists) is not ok.
+// It maps classifyReadings' outcome for inspect's requireReadings.
+func readingsForPass(wd string, events []Event, header BriefHeader, task, tree string, after time.Time) (string, bool, error) {
+	outcome, other, err := classifyReadings(wd, events, header, task, tree, after)
+	return other, outcome == readingsOK, err
 }
 
 // allReadings reports whether task has, after after, a passing validated
