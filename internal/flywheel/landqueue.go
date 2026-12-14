@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // LandMergeOptions configures LandMerge.
@@ -16,6 +17,10 @@ type LandMergeOptions struct {
 	// AllowUntriaged lands despite untriaged signals, recording this reason
 	// (rule T9), as land --allow-untriaged does.
 	AllowUntriaged string
+	// removeWorktree and sleep are test seams: nil runs git worktree remove
+	// and time.Sleep.
+	removeWorktree func(dir, wt string) (string, error)
+	sleep          func(time.Duration)
 }
 
 // LandMergeResult reports a landing through the queue.
@@ -28,6 +33,9 @@ type LandMergeResult struct {
 	// Reused is true when the gates were not re-run because the tree equals
 	// the tree the task's latest passing inspection measured.
 	Reused bool
+	// Warnings are cleanup steps that failed after the landing was recorded;
+	// the landing stands, and each names the command that finishes the cleanup.
+	Warnings []string
 }
 
 // LandMerge lands a passed unit that ran in its own worktree (issue #45),
@@ -60,8 +68,8 @@ type LandMergeResult struct {
 //     locks, and only then, inside the same critical section, git -C <Dir>
 //     merge --ff-only fw/<task> moves the branch and the landing is
 //     recorded at its new HEAD (a failed append resets the branch back);
-//  7. git worktree remove and git branch -d (a failure here is returned,
-//     but the landing stands).
+//  7. git worktree remove (retried with backoff) and git branch -d; a failure
+//     here is a Warnings entry, never an error: the landing stands.
 func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 	if o.Dir == "" {
 		o.Dir = "."
@@ -223,18 +231,49 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 	}
 	result.Commit = headCommit(o.Dir)
 
-	var errs []string
-	landGitArgs := func(wd string, args []string) (string, error) { return landGit(wd, args...) }
-	if out, err := removeWorktree(o.Dir, workdir, false, landGitArgs); err != nil {
-		errs = append(errs, fmt.Sprintf("git worktree remove %s: %v: %s", workdir, err, strings.TrimSpace(out)))
+	// The landing is recorded, so a failed cleanup is a warning, not an error.
+	// A worktree another process holds open (an editor, a scan) is retried
+	// with doubling waits: 200ms, 400ms, 800ms, 1600ms.
+	removeWT := o.removeWorktree
+	if removeWT == nil {
+		landGitArgs := func(wd string, args []string) (string, error) { return landGit(wd, args...) }
+		removeWT = func(dir, wt string) (string, error) { return removeWorktree(dir, wt, false, landGitArgs) }
+	}
+	sleep := o.sleep
+	if sleep == nil {
+		sleep = time.Sleep
+	}
+	const removeAttempts = 5
+	wait := 200 * time.Millisecond
+	var removeErr error
+	var removeOut string
+	for attempt := 1; attempt <= removeAttempts; attempt++ {
+		if removeOut, removeErr = removeWT(o.Dir, workdir); removeErr == nil {
+			break
+		}
+		if attempt < removeAttempts {
+			sleep(wait)
+			wait *= 2
+		}
+	}
+	if removeErr != nil {
+		result.Warnings = append(result.Warnings, fmt.Sprintf("could not remove worktree %s (%s); the landing stands: remove it later with flywheel worktree remove %s, or delete the folder and run git worktree prune", workdir, landCleanupFailure(removeErr, removeOut), workdir))
 	}
 	if out, err := landGit(o.Dir, "branch", "-d", branch); err != nil {
-		errs = append(errs, fmt.Sprintf("git branch -d %s: %v: %s", branch, err, strings.TrimSpace(out)))
-	}
-	if len(errs) > 0 {
-		return result, fmt.Errorf("landed %s, cleanup failed: %s", result.Commit, strings.Join(errs, "; "))
+		result.Warnings = append(result.Warnings, fmt.Sprintf("could not delete branch %s (%s); delete it later with git branch -d %s", branch, landCleanupFailure(err, out), branch))
 	}
 	return result, nil
+}
+
+// landCleanupFailure is the first line of a failed cleanup command's error
+// and output, for a warning.
+func landCleanupFailure(err error, out string) string {
+	msg := err.Error()
+	if out = strings.TrimSpace(out); out != "" {
+		msg += ": " + out
+	}
+	line, _, _ := strings.Cut(msg, "\n")
+	return line
 }
 
 // inspectedPassTree is the tree of the task's latest passing inspection, or
