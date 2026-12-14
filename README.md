@@ -378,7 +378,8 @@ Leading the agents yourself from the terminal instead? [HUMAN.md](HUMAN.md) walk
 
 ## CLI
 
-One row per command; `flywheel help <command>` (or `<command> -h`) prints its usage and every flag,
+One row per command; `flywheel help <command>` (or `<command> -h`) prints its usage and every flag
+(a command with subcommands, such as `retro`, lists each subcommand's flags too),
 and exit codes are in [PROTOCOL.md](docs/PROTOCOL.md). Bare `flywheel` opens the factory view.
 
 | Command | What it does |
@@ -402,6 +403,8 @@ and exit codes are in [PROTOCOL.md](docs/PROTOCOL.md). Bare `flywheel` opens the
 | `flywheel toolroom vet <path> [--json] [--dir DIR]` | Print what a skill or tool tree contains before it is installed: `tree <sha256>` (the hash that pins what was reviewed), every file, and each finding from the pipe-to-shell, install-hook, network, secrets, prompt-injection and executable rules. It lists and flags, never decides, and never runs anything in the tree, and records the hash it showed (`tool_scanned`); see [docs/toolroom.md](docs/toolroom.md). |
 | `flywheel toolroom approve <path> --verdict approve\|reject --session S --note TEXT` | Record the reviewer's verdict on the exact tree that was vetted (`tool_vetted`, bound to its hash); refused (exit 6) when the tree was never vetted or changed since its vet; see [docs/toolroom.md](docs/toolroom.md). |
 | `flywheel tour <url\|file> --task ID [--script FILE] [--cfg JSON] [--out FILE] [--viewport WxH]` | Run the Design workshop's gauge tour (skills/flywheel-designer/assets/design-tour.js) on a prototype in a headless browser, no server; its counts are one `browser` ledger event and `--out` saves the full report. Exit 0 when every gauge count is zero, 5 when one is not. Needs `tools: browser` in the unit's brief. |
+| `flywheel toolroom vet <path> [--json] [--dir DIR] [--session S]` | Print what a skill or tool tree contains before it is installed: `tree <sha256>` (the hash that pins what was reviewed), every file, and each finding from the pipe-to-shell, install-hook, network, secrets, prompt-injection and executable rules. It lists and flags, never decides, and never runs anything in the tree, and records the hash it showed (`tool_scanned`); see [docs/toolroom.md](docs/toolroom.md). |
+| `flywheel toolroom approve <path> --verdict approve\|reject --session S --note TEXT` | Record the reviewer's verdict on the exact tree that was vetted (`tool_vetted`, bound to its hash); refused (exit 6) when the tree was never vetted, changed since its vet, or the reviewer is the session that vetted it (R2, unless `--same-session-reason`); see [docs/toolroom.md](docs/toolroom.md). |
 | `flywheel toolroom install <path> --as NAME [--replace]` | Copy an approved tree into `.flywheel/toolroom/skills/NAME/` (or `toolroom.skills_dir`) and record `tool_installed`; refused (exit 6) without an approve verdict on its current hash. Nothing is executed; see [docs/toolroom.md](docs/toolroom.md). |
 | `flywheel toolroom gaps [--json]` | List per workshop which tools the project has or lacks (planning, design, a test skill per runner, a skill per stack, review, UI capture, CI, deploy, observability), from the profile and the installed tools; see [docs/toolroom.md](docs/toolroom.md). |
 | `flywheel toolroom discover` | Print a `gh search repos` command and a GitHub search URL for each missing tool; it fetches and runs nothing; see [docs/toolroom.md](docs/toolroom.md). |

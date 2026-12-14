@@ -648,9 +648,13 @@ func readingsOutcomeFor(wd string, events []Event, header BriefHeader, task, tre
 	if tree == "" {
 		return readingsViolation, nil
 	}
-	// As readingsForPass: markers on the latest owns reading of tree are never
-	// excused by an older clean one (issue #698).
+	// As readingsForPass: markers (issue #698) or paths outside owns on the
+	// latest owns reading of tree are never excused by an older clean one or
+	// by the issue #218 relaxation.
 	if _, found := markersRefusal(events, task, tree, after); found {
+		return readingsViolation, nil
+	}
+	if _, found := outsideRefusal(events, task, tree, after); found {
 		return readingsViolation, nil
 	}
 	if allReadings(events, header, task, tree, after) {

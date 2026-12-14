@@ -359,8 +359,12 @@ func requireReadings(dir, wd, task string, events []Event, tree string) readings
 func readingsForPass(wd string, events []Event, header BriefHeader, task, tree string, after time.Time) (string, bool, error) {
 	// The latest owns reading of tree wins over an older clean one: markers
 	// found once are never excused by a reading taken before the check (issue
-	// #698).
+	// #698), and neither are paths outside owns (this unit), so the issue #218
+	// relaxation never applies while tree's latest owns reading has either.
 	if _, found := markersRefusal(events, task, tree, after); found {
+		return "", false, nil
+	}
+	if _, found := outsideRefusal(events, task, tree, after); found {
 		return "", false, nil
 	}
 	if allReadings(events, header, task, tree, after) {
@@ -409,6 +413,9 @@ func readingsRefusal(events []Event, header BriefHeader, task, tree string, afte
 	if r, found := markersRefusal(events, task, tree, after); found {
 		return r
 	}
+	if r, found := outsideRefusal(events, task, tree, after); found {
+		return r
+	}
 	for i := range header.Gates {
 		idx := fmt.Sprintf("%d", i+1)
 		if !hasPassingValidated(events, task, idx, tree, after) {
@@ -427,9 +434,6 @@ func readingsRefusal(events []Event, header BriefHeader, task, tree string, afte
 		if !hasPassingObservation(events, task, n, tree, after) {
 			return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no passing observation for observe %d (%q) on tree %s after the latest finished event; look, then run: flywheel observe %s --check %d --result pass --evidence <photo or reference> --session <lead>", n, obs, tree, task, n)}
 		}
-	}
-	if r, found := outsideRefusal(events, task, tree, after); found {
-		return r
 	}
 	return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no clean owns_checked for tree %s after the latest finished event; run: flywheel validate %s", tree, task)}
 }
@@ -604,21 +608,23 @@ func hasPassingValidated(events []Event, task, idx, tree string, after time.Time
 	return false
 }
 
-// hasCleanOwnsChecked reports whether task has, after after, an owns_checked
-// for tree with nothing outside.
+// hasCleanOwnsChecked reports whether task's latest owns_checked for tree after
+// after is clean, with nothing outside. Only the latest counts, the same rule
+// outsideRefusal and markersRefusal use: a clean reading followed by one that
+// found paths outside owns is not clean.
 func hasCleanOwnsChecked(events []Event, task, tree string, after time.Time) bool {
+	var latest Event
+	var at time.Time
+	found := false
 	for _, e := range events {
 		if e.Task != task || e.Kind != "owns_checked" || e.Tree != tree {
 			continue
 		}
-		if !ownsReadingClean(e) || !externalReadingOK(e) {
-			continue
-		}
-		if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil && t.After(after) {
-			return true
+		if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil && t.After(after) && !t.Before(at) {
+			at, latest, found = t, e, true
 		}
 	}
-	return false
+	return found && ownsReadingClean(latest) && externalReadingOK(latest)
 }
 
 // ownsReadingClean reports whether an owns_checked event is a clean owns
