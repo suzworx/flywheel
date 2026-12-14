@@ -499,6 +499,12 @@ func runLog(args []string) {
 				warns = append(warns, w)
 			}
 		}
+		// A plan whose title or owns look like another in-flight unit's is a
+		// warning, never a refusal: the same work planned twice goes unnoticed
+		// otherwise (see flywheel.DuplicateWarnings).
+		if o.brief != "" {
+			warns = append(warns, duplicateWarnings(o.dir, o.task, o.brief)...)
+		}
 	}
 	rw := strings.Join(warns, "\nflywheel log: ")
 	if o.kind == "planned" && o.brief != "" {
@@ -575,6 +581,25 @@ func resolveLogBase(dir, ref string) (string, error) {
 		return "", fmt.Errorf("--base %q does not resolve to a commit in %s", ref, dir)
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// duplicateWarnings returns flywheel.DuplicateWarnings for a plan of task
+// from the brief file at path, or nil when the brief or the log cannot be
+// read: the append that follows reports those.
+func duplicateWarnings(dir, task, path string) []string {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	header, err := flywheel.ParseBriefHeaderBytes(content)
+	if err != nil {
+		return nil
+	}
+	events, err := flywheel.ReadEvents(dir)
+	if err != nil {
+		return nil
+	}
+	return flywheel.DuplicateWarnings(dir, events, task, header, flywheel.BriefTitle(content))
 }
 
 // replanWarning returns the warning for a planned event on a task that
