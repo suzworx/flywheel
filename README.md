@@ -378,7 +378,8 @@ Leading the agents yourself from the terminal instead? [HUMAN.md](HUMAN.md) walk
 
 ## CLI
 
-One row per command; `flywheel help <command>` (or `<command> -h`) prints its usage and every flag,
+One row per command; `flywheel help <command>` (or `<command> -h`) prints its usage and every flag
+(a command with subcommands, such as `retro`, lists each subcommand's flags too),
 and exit codes are in [PROTOCOL.md](docs/PROTOCOL.md). Bare `flywheel` opens the factory view.
 
 | Command | What it does |
