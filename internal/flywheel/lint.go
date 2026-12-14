@@ -769,14 +769,79 @@ func gateDiffCheckAgainstHead(gate string) bool {
 // command piped into them (issue #704).
 var gateFilters = []string{"grep", "egrep", "fgrep", "rg", "tail", "head", "sed", "awk", "cut", "sort", "uniq", "tee", "cat", "wc", "tr", "findstr"}
 
+// testFilterFlags are the go test flags whose value is a test-name pattern
+// rather than a check that runs.
+var testFilterFlags = []string{"-run", "--run", "-skip", "--skip", "-test.run", "-test.skip"}
+
+// dropTestFilters returns the gate without its go test name filters: each
+// testFilterFlags flag with the value after it, and each flag=value form. The
+// gate splits into tokens at whitespace, and a single- or double-quoted span
+// stays part of its token.
+func dropTestFilters(gate string) string {
+	var tokens []string
+	var cur []rune
+	var quote rune
+	inToken := false
+	flush := func() {
+		if inToken {
+			tokens = append(tokens, string(cur))
+			cur, inToken = nil, false
+		}
+	}
+	for _, r := range gate {
+		switch {
+		case quote != 0:
+			cur = append(cur, r)
+			if r == quote {
+				quote = 0
+			}
+		case r == '\'' || r == '"':
+			quote = r
+			cur = append(cur, r)
+			inToken = true
+		case unicode.IsSpace(r):
+			flush()
+		default:
+			cur = append(cur, r)
+			inToken = true
+		}
+	}
+	flush()
+	var kept []string
+	for i := 0; i < len(tokens); i++ {
+		if slices.Contains(testFilterFlags, tokens[i]) {
+			i++
+			continue
+		}
+		if isTestFilterAssign(tokens[i]) {
+			continue
+		}
+		kept = append(kept, tokens[i])
+	}
+	return strings.Join(kept, " ")
+}
+
+// isTestFilterAssign reports whether a token is a test-name filter flag with
+// its value attached, such as -run=TestIntegration.
+func isTestFilterAssign(token string) bool {
+	for _, f := range testFilterFlags {
+		if strings.HasPrefix(token, f+"=") {
+			return true
+		}
+	}
+	return false
+}
+
 // gateStateful reports whether a gate runs an end-to-end or integration check
 // (issue #636): such a check reads shared state (a database, a cache, a
 // fixtures directory), so it can pass on the worker's seeded data and fail on
-// CI's fresh stack. The lower-cased gate splits into words at whitespace and at
-// ;&|()"'` and a word counts when its base name is playwright, cypress, detox
-// or wdio, or when it contains e2e or integration.
+// CI's fresh stack. Test-name filters such as go test -run are dropped first
+// (dropTestFilters), since their values name tests and run nothing. The
+// lower-cased gate splits into words at whitespace and at ;&|()"'` and a word
+// counts when its base name is playwright, cypress, detox or wdio, or when it
+// contains e2e or integration.
 func gateStateful(gate string) bool {
-	words := strings.FieldsFunc(strings.ToLower(gate), func(r rune) bool {
+	words := strings.FieldsFunc(strings.ToLower(dropTestFilters(gate)), func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune(";&|()\"'`", r)
 	})
 	for _, w := range words {

@@ -15,7 +15,7 @@ import (
 
 func init() {
 	register("claim-edit", "declare a lead's own mid-wave edit so the owns check attributes it", runClaimEdit)
-	registerHelp("claim-edit", "flywheel claim-edit --paths P1,P2 --session S [--worktree DIR] [--note TEXT] [--dir DIR]", func() *flag.FlagSet { fs, _ := claimEditFlags(); return fs })
+	registerHelp("claim-edit", "flywheel claim-edit --paths P1,P2 --session S [--worktree|--workdir DIR] [--note TEXT] [--dir DIR]", func() *flag.FlagSet { fs, _ := claimEditFlags(); return fs })
 }
 
 // claimEditOptions holds the parsed claim-edit flags.
@@ -36,13 +36,14 @@ func claimEditFlags() (*flag.FlagSet, *claimEditOptions) {
 	fs.StringVar(&o.paths, "paths", "", "comma-separated repo-relative paths the lead edited")
 	fs.StringVar(&o.session, "session", "", "the lead session that made the edits")
 	fs.StringVar(&o.note, "note", "", "free-form note")
-	fs.StringVar(&o.worktree, "worktree", "", "a sibling worktree whose paths the claim names; the claim is recorded in this repository's ledger")
+	fs.StringVar(&o.worktree, "worktree", "", "a sibling worktree, or the unit's own --workdir tree, whose paths the claim names; the claim is recorded in this repository's ledger")
+	fs.StringVar(&o.worktree, "workdir", "", "synonym of --worktree: the unit's own --workdir tree")
 	return fs, o
 }
 
 // claimEditUsage prints the flywheel claim-edit usage line.
 func claimEditUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: flywheel claim-edit --paths P1,P2 --session S [--worktree DIR] [--note TEXT] [--dir DIR]")
+	fmt.Fprintln(w, "usage: flywheel claim-edit --paths P1,P2 --session S [--worktree|--workdir DIR] [--note TEXT] [--dir DIR]")
 }
 
 // runClaimEdit implements `flywheel claim-edit`: it reads each claimed path,
@@ -53,11 +54,12 @@ func claimEditUsage(w io.Writer) {
 // marker, so "I deleted this file" is expressible too. A claim pattern that
 // is not a literal path is refused: a wildcard cannot be bound to one content
 // hash, and ownsContains would let it exempt the whole tree (issue #258).
-// With --worktree the claim names paths in a sibling worktree — another
-// session's edit there, not the lead's own: the paths are hashed relative to
-// that worktree and the event, still appended to this repository's ledger,
-// carries the worktree as its Workdir, so the owns check excuses them only in
-// that sibling, never in the unit's own tree (issue #362).
+// With --worktree (or its synonym --workdir) the claim names paths in a
+// worktree — a sibling's edit there, or the unit's own --workdir tree after
+// the lead's edit: the paths are hashed relative to that worktree and the
+// event, still appended to this repository's ledger, carries the worktree as
+// its Workdir, so the owns check excuses them only in that worktree
+// (issue #362).
 func runClaimEdit(args []string) {
 	fs, o := claimEditFlags()
 	pos, err := parseArgs(fs, args)

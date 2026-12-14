@@ -34,6 +34,7 @@ type initOptions struct {
 	local    string
 	localURL string
 	shard    bool
+	factory  bool
 }
 
 // initFlags defines init's flags once, so help and run share them.
@@ -55,6 +56,7 @@ func initFlags() (*flag.FlagSet, *initOptions) {
 	fs.StringVar(&o.local, "local", "", "point OpenCode workers at a local OpenAI-compatible server serving this model, as worker \"local\"")
 	fs.StringVar(&o.localURL, "local-url", flywheel.DefaultLocalURL, "the local server's OpenAI-compatible base URL (with --local)")
 	fs.BoolVar(&o.shard, "shard", false, "start with the sharded event log")
+	fs.BoolVar(&o.factory, "factory", false, "also set the factory up: default workshops, integration.branch, build and test roles, a deliver skeleton, the Tool room profile and brief templates under .flywheel/templates/; idempotent, --force resets them")
 	return fs, o
 }
 
@@ -223,5 +225,24 @@ func runInit(args []string) {
 		fmt.Println("  " + choice.String())
 	}
 
+	if o.factory {
+		setup, ferr := flywheel.InitFactory(o.dir, o.force)
+		if ferr != nil {
+			fmt.Fprintf(os.Stderr, "flywheel init: %v\n", ferr)
+			os.Exit(1)
+		}
+		for _, s := range setup.Steps {
+			line := "factory: " + s.Name + " " + s.Result
+			if s.Detail != "" {
+				line += ": " + s.Detail
+			}
+			fmt.Println(line)
+		}
+		fmt.Println("next:")
+		for _, n := range setup.Next {
+			fmt.Println("  " + n)
+		}
+		return
+	}
 	fmt.Println("next: flywheel log --task <id> --kind planned --brief <path>")
 }

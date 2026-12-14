@@ -1152,19 +1152,22 @@ func TestValidateOtherWorktreePlannedOnlyTaskNotAttributed(t *testing.T) {
 // B from the MAIN ledger while B is dispatched and unlanded there, even though
 // the worktree holds no ledger of its own (issue #386). Once B lands its path
 // is outside again unless its content matches B's landed tree (issue #937;
-// these landed events carry no tree), and a sibling outside .flywheel/worktrees/ keeps the
-// worktree's own-ledger rule.
+// these landed events carry no tree), and a sibling outside .flywheel/worktrees/
+// on a branch other than fw/<task> keeps the worktree's own-ledger rule, while
+// one on fw/B is B's task worktree wherever it sits.
 func TestValidateTaskWorktreeSibling(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name         string
 		landed       bool
 		taskWorktree bool
+		branch       string
 		wantOwnsOK   bool
 	}{
-		{"in flight", false, true, true},
-		{"landed", true, true, false},
-		{"not a task worktree", false, false, false},
+		{"in flight", false, true, "fw/B", true},
+		{"landed", true, true, "fw/B", false},
+		{"not a task worktree", false, false, "feature/B", false},
+		{"sibling on fw/B", false, false, "fw/B", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1185,7 +1188,7 @@ func TestValidateTaskWorktreeSibling(t *testing.T) {
 			if !tc.taskWorktree {
 				wt = filepath.Join(t.TempDir(), "B")
 			}
-			git(t, dir, []string{"worktree", "add", "-b", "fw/B", wt, "HEAD"})
+			git(t, dir, []string{"worktree", "add", "-b", tc.branch, wt, "HEAD"})
 			dispatchedWithWorktree(t, dir, wt)
 			if err := os.WriteFile(filepath.Join(wt, "b.go"), []byte("package b\n"), 0o644); err != nil {
 				t.Fatalf("write b.go: %v", err)
