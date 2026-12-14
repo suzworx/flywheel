@@ -94,3 +94,55 @@ func TestLintWorkdirUsage(t *testing.T) {
 		}
 	}
 }
+
+// TestLintSiblingDirRecordsInMainLedger checks lint --probe --dir on a sibling
+// worktree of the main checkout holding fw/T1 (git worktree add -b fw/T1
+// ../fw-T1): the gates run in the sibling, where marker-src exists, and the
+// gate_probed event goes to the main ledger, not to the sibling's own copy.
+func TestLintSiblingDirRecordsInMainLedger(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitInitRepo(t, dir)
+	gitTest(t, dir, "commit", "-q", "--allow-empty", "-m", "init")
+	if _, err := flywheel.Init(dir, false); err != nil {
+		t.Fatalf("Init() error = %v", err)
+	}
+	gitTest(t, dir, "add", "-A")
+	gitTest(t, dir, "commit", "-q", "-m", "ledger")
+	if err := flywheel.AppendEvent(dir, flywheel.Event{Task: "T1", Kind: "planned", Brief: "probe.md"}); err != nil {
+		t.Fatalf("AppendEvent() error = %v", err)
+	}
+	sib := filepath.Join(t.TempDir(), "fw-T1")
+	gitTest(t, dir, "worktree", "add", "-q", "-b", "fw/T1", sib, "HEAD")
+	if err := os.WriteFile(filepath.Join(sib, "marker-src"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	brief := lintProbeBrief(t, dir, "probe.md", "test -f marker-src")
+	out, code := runLintProcess(t, brief, "--probe", "--task", "T1", "--dir", sib)
+	if code != 0 || !strings.Contains(out, "gate 1: pass") {
+		t.Fatalf("lint --probe --dir sibling: exit %d, stderr %q; want exit 0 and gate 1 passing", code, out)
+	}
+	evs, err := flywheel.ReadEvents(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probes := 0
+	for _, e := range evs {
+		if e.Kind == "gate_probed" && e.Task == "T1" && e.RC != nil && *e.RC == 0 {
+			probes++
+		}
+	}
+	if probes != 1 {
+		t.Errorf("main ledger = %+v, want one passing gate_probed event for T1", evs)
+	}
+	sibEvs, err := flywheel.ReadEvents(sib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range sibEvs {
+		if e.Kind == "gate_probed" {
+			t.Errorf("sibling ledger = %+v, want no gate_probed event", sibEvs)
+			break
+		}
+	}
+}

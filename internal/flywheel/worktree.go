@@ -263,8 +263,10 @@ func gitCommonDir(d string) (string, error) {
 // is a task worktree <X>/.flywheel/worktrees/<T> (or inside one) that shares
 // <X>'s repository, it returns (X, T): the worktree holds a stale copy of the
 // ledger, and commands run there must read and write the main one (#395).
-// Anything else, a non-repository included, returns (dir, "") with dir made
-// absolute and clean.
+// A sibling worktree of <X> on fw/<T> (git worktree add -b fw/<T> ../fw-<T>)
+// maps the same way when <X>'s ledger plans T (siblingLedgerRoot). Anything
+// else, a non-repository included, returns (dir, "") with dir made absolute
+// and clean.
 func LedgerRoot(dir string) (root string, task string, err error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -288,10 +290,63 @@ func LedgerRoot(dir string) (root string, task string, err error) {
 		}
 		parent := filepath.Dir(p)
 		if parent == p {
-			return abs, "", nil
+			break
 		}
 		p = parent
 	}
+	return siblingLedgerRoot(abs)
+}
+
+// siblingLedgerRoot is LedgerRoot's sibling case: abs is a linked worktree
+// outside .flywheel/worktrees/ with fw/<T> checked out, the main checkout
+// (the first worktree listed) holds .flywheel/, and that main ledger has an
+// event for T. Then it returns (main, T): the sibling's own .flywheel is a
+// stale committed copy of the ledger, and lint --probe would record there.
+// Every other case, and any git or ledger read failure, returns (abs, "", nil).
+func siblingLedgerRoot(abs string) (string, string, error) {
+	none := func() (string, string, error) { return abs, "", nil }
+	// One git call: a linked worktree's git dir differs from the common dir.
+	out, err := exec.Command("git", "-C", abs, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir").Output()
+	dirs := strings.Split(strings.TrimSpace(strings.ReplaceAll(string(out), "\r", "")), "\n")
+	if err != nil || len(dirs) != 2 || samePath(filepath.Clean(dirs[0]), filepath.Clean(dirs[1])) {
+		return none()
+	}
+	head, err := exec.Command("git", "-C", abs, "symbolic-ref", "-q", "HEAD").Output()
+	if err != nil {
+		return none()
+	}
+	task, ok := strings.CutPrefix(strings.TrimSpace(string(head)), "refs/heads/fw/")
+	if !ok || !TaskIDOK(task) {
+		return none()
+	}
+	list, err := exec.Command("git", "-C", abs, "worktree", "list", "--porcelain").Output()
+	if err != nil {
+		return none()
+	}
+	mainDir := ""
+	for _, line := range strings.Split(strings.ReplaceAll(string(list), "\r\n", "\n"), "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			mainDir = filepath.Clean(filepath.FromSlash(p))
+			break
+		}
+	}
+	top, err := exec.Command("git", "-C", abs, "rev-parse", "--show-toplevel").Output()
+	if mainDir == "" || err != nil || samePath(filepath.Clean(strings.TrimSpace(string(top))), mainDir) {
+		return none()
+	}
+	if st, err := os.Stat(filepath.Join(mainDir, ".flywheel")); err != nil || !st.IsDir() {
+		return none()
+	}
+	events, err := ReadEvents(mainDir)
+	if err != nil {
+		return none()
+	}
+	for _, e := range events {
+		if e.Task == task {
+			return mainDir, task, nil
+		}
+	}
+	return none()
 }
 
 // checkTaskWorktree verifies that path is a git worktree sharing dir's
