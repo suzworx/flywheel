@@ -1158,10 +1158,12 @@ func unlandedOwners(events []Event) []string {
 // worktreeOwner cannot see T in flight there. Any path in T's worktree is T's
 // work. A task worktree <L>/.flywheel/worktrees/<T> of ANOTHER ledger L is
 // read against L's own ledger the same way, returning "T (another ledger
-// <L>)" (issue #918); an unreadable L attributes nothing. Once T has landed
-// its paths are T's only while they match T's landed tree (landedTaskTree,
-// issue #937). Any other path is attributed by workdirTaskOwner when a
-// dispatched unit named it as its --workdir.
+// <L>)" (issue #918); an unreadable L attributes nothing. A sibling worktree
+// of the same repository checked out on fw/<T> (git worktree add -b fw/<T>
+// ../fw-<T>) is T's task worktree too while T is unlanded (epic #960). Once T
+// has landed its paths are T's only while they match T's landed tree
+// (landedTaskTree, issue #937). Any other path is attributed by
+// workdirTaskOwner when a dispatched unit named it as its --workdir.
 func taskWorktreeOwner(dir string, events []Event, wtPath string) string {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -1170,6 +1172,9 @@ func taskWorktreeOwner(dir string, events []Event, wtPath string) string {
 	root := filepath.Clean(filepath.Join(abs, ".flywheel", "worktrees"))
 	wt := filepath.Clean(wtPath)
 	if !isPathEqual(filepath.Dir(wt), root) {
+		if t := siblingTaskOwner(abs, wt, events); t != "" {
+			return t
+		}
 		if t := otherLedgerTaskOwner(wt); t != "" {
 			return t
 		}
@@ -1207,6 +1212,38 @@ func workdirTaskOwner(events []Event, wtPath string) string {
 		owner, at = t, i
 	}
 	return owner
+}
+
+// siblingTaskOwner returns T when wt is a worktree top level of abs's own
+// repository checked out on branch fw/<T>, and T is dispatched and unlanded in
+// events, else "" (epic #960). Any git error means wt is not a sibling.
+func siblingTaskOwner(abs, wt string, events []Event) string {
+	want, err := gitCommonDir(abs)
+	if err != nil {
+		return ""
+	}
+	got, err := gitCommonDir(wt)
+	if err != nil || !samePath(want, got) {
+		return ""
+	}
+	top, err := gitRead(wt, []string{"rev-parse", "--show-toplevel"})
+	if err != nil || !samePath(strings.TrimSpace(top), wt) {
+		return ""
+	}
+	branch, err := gitRead(wt, []string{"symbolic-ref", "-q", "--short", "HEAD"})
+	if err != nil {
+		return ""
+	}
+	t, ok := strings.CutPrefix(strings.TrimSpace(branch), "fw/")
+	if !ok {
+		return ""
+	}
+	for _, o := range unlandedOwners(events) {
+		if o == t {
+			return t
+		}
+	}
+	return ""
 }
 
 // otherLedgerTaskOwner returns "T (another ledger <L>)" when the cleaned wt
