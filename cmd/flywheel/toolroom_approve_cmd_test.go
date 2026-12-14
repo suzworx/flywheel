@@ -128,6 +128,28 @@ func TestToolroomApproveUsage(t *testing.T) {
 	}
 }
 
+// TestToolroomApproveSameSession: a vet --session a then approve --session a
+// exits 6 (tool-reviewer-not-independent); with --same-session-reason it exits 0.
+func TestToolroomApproveSameSession(t *testing.T) {
+	t.Parallel()
+	dir, tree := approveTestRepo(t)
+	if code, _, errs := runToolroomCmd("vet", tree, "--dir", dir, "--session", "a"); code != 0 {
+		t.Fatalf("vet exit %d; stderr %s", code, errs)
+	}
+	code, _, errs := runToolroomCmd("approve", tree, "--verdict", "approve", "--session", "a", "--note", "n", "--dir", dir)
+	if code != 6 {
+		t.Fatalf("approve as the scanner exit %d, want 6; stderr %s", code, errs)
+	}
+	if !strings.Contains(errs, "tool-reviewer-not-independent") {
+		t.Errorf("stderr %q should name the tool-reviewer-not-independent refusal", errs)
+	}
+	code, _, errs = runToolroomCmd("approve", tree, "--verdict", "approve", "--session", "a", "--note", "n",
+		"--same-session-reason", "solo session", "--dir", dir)
+	if code != 0 {
+		t.Fatalf("approve with --same-session-reason exit %d, want 0; stderr %s", code, errs)
+	}
+}
+
 // TestToolroomVetRecordsNothingWithoutFlywheel: vet in a dir with no .flywheel
 // still reports, exits 0, and creates no ledger.
 func TestToolroomVetRecordsNothingWithoutFlywheel(t *testing.T) {

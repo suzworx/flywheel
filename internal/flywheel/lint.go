@@ -73,12 +73,27 @@ type LintResult struct {
 // (issue #646). A gate whose command word is not a command (placeholder
 // text) is a problem (issue #662, gateCommandProblems).
 func LintBrief(dir, path string) (LintResult, error) {
-	return lintBrief(dir, path, goList)
+	return LintBriefBase(dir, path, "")
 }
 
-// lintBrief is LintBrief with the go list call injected, for tests.
+// LintBriefBase is LintBrief with owns resolved against base's tree when base
+// is not empty (flywheel lint --base REF, for a unit stacked on an unmerged
+// branch). base must name a commit in dir, else that is a problem and the owns
+// existence checks are skipped. The checkout and the integration ref are not
+// consulted then, and there is no HEAD-behind warning.
+func LintBriefBase(dir, path, base string) (LintResult, error) {
+	return lintBriefBase(dir, path, base, goList)
+}
+
+// lintBrief is lintBriefBase with no base and the go list call injected, for
+// tests.
 func lintBrief(dir, path string, list func(string) (string, error)) (LintResult, error) {
-	res, err := lintStructure(dir, path)
+	return lintBriefBase(dir, path, "", list)
+}
+
+// lintBriefBase is LintBriefBase with the go list call injected, for tests.
+func lintBriefBase(dir, path, base string, list func(string) (string, error)) (LintResult, error) {
+	res, err := lintStructureBase(dir, path, base)
 	if err != nil {
 		return res, err
 	}
@@ -319,9 +334,15 @@ func kindProblems(path, kind string, allowed []string) []string {
 	return problems
 }
 
-// lintStructure is LintBrief's structural checks: the header lines, headings,
-// owns paths and gate quoting.
+// lintStructure is lintStructureBase with no base ref, for tests.
 func lintStructure(dir, path string) (LintResult, error) {
+	return lintStructureBase(dir, path, "")
+}
+
+// lintStructureBase is LintBriefBase's structural checks: the header lines,
+// headings, owns paths and gate quoting. A non-empty base resolves owns against
+// its tree (see LintBriefBase).
+func lintStructureBase(dir, path, base string) (LintResult, error) {
 	var res LintResult
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -361,8 +382,19 @@ func lintStructure(dir, path string) (LintResult, error) {
 	// Owns resolve against the integration ref units are based on when the
 	// checkout is behind it (issue #694); otherwise (no ref, HEAD at the ref
 	// or ahead of it, as a stacked unit is) against the checkout.
+	// A --base ref replaces the integration ref: owns resolve against its tree,
+	// with no HEAD warning; a base that is no commit is a problem and skips the
+	// existence checks below.
 	var rt *refTree
-	if ref := integrationRef(dir); ref != "" {
+	checkOwns := true
+	if base != "" {
+		if _, err := gitRead(dir, []string{"rev-parse", "--verify", "--quiet", base + "^{commit}"}); err != nil {
+			res.Problems = append(res.Problems, fmt.Sprintf("--base %s is not a commit in %s", base, dir))
+			checkOwns = false
+		} else {
+			rt = &refTree{dir: dir, ref: base}
+		}
+	} else if ref := integrationRef(dir); ref != "" {
 		if behind, w := headBehind(dir, ref); behind {
 			rt = &refTree{dir: dir, ref: ref}
 			res.Warnings = append(res.Warnings, w)
@@ -373,6 +405,9 @@ func lintStructure(dir, path string) (LintResult, error) {
 			if !negationExcludes(entries, neg) {
 				res.Warnings = append(res.Warnings, fmt.Sprintf("owns: !%s excludes nothing: no positive entry covers it", neg))
 			}
+			continue
+		}
+		if !checkOwns {
 			continue
 		}
 		if rt != nil {

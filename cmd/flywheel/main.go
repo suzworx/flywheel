@@ -22,6 +22,14 @@ type command struct {
 	summary string
 	usage   string
 	flags   func() *flag.FlagSet
+	subs    []subHelp
+}
+
+// subHelp is the help of one subcommand of a command that has several, such as
+// `flywheel retro improve`: its name after the command and its FlagSet.
+type subHelp struct {
+	name  string
+	flags func() *flag.FlagSet
 }
 
 // commands holds every registered subcommand. Each command file registers
@@ -45,8 +53,18 @@ func registerHelp(name string, usage string, flags func() *flag.FlagSet) {
 	commands[name] = c
 }
 
+// registerSubHelp attaches the help of one subcommand, such as `retro improve`,
+// to an already-registered command. helpText prints the subcommands' flags in
+// the order they were registered, after the command's own flags.
+func registerSubHelp(name, sub string, flags func() *flag.FlagSet) {
+	c := commands[name]
+	c.subs = append(c.subs, subHelp{name: sub, flags: flags})
+	commands[name] = c
+}
+
 // helpText renders a command's help: usage, summary and, when it has flags,
-// the flag defaults from its own FlagSet definition.
+// the flag defaults from its own FlagSet definition. Each subcommand help
+// registered with registerSubHelp follows, under its own "<sub> flags:" heading.
 func helpText(name string) string {
 	c := commands[name]
 	usage := c.usage
@@ -59,6 +77,12 @@ func helpText(name string) string {
 	if c.flags != nil {
 		fmt.Fprintln(&b, "\nflags:")
 		fs := c.flags()
+		fs.SetOutput(&b)
+		fs.PrintDefaults()
+	}
+	for _, s := range c.subs {
+		fmt.Fprintf(&b, "\n%s flags:\n", s.name)
+		fs := s.flags()
 		fs.SetOutput(&b)
 		fs.PrintDefaults()
 	}
@@ -157,6 +181,9 @@ func main() {
 		os.Exit(flywheel.GitGuard(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) // issue #319
 	}
 	args := os.Args[1:]
+	if len(args) > 0 && strings.HasPrefix(args[0], "chrome-extension://") {
+		runBrowserHost(nil) // Chrome starts the native messaging host with the extension's origin
+	}
 	if len(args) == 0 {
 		if bareAction(flywheelDirExists()) == "factory" {
 			runFactory(nil)

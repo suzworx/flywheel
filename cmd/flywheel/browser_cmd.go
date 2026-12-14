@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/suzworx/flywheel/internal/browser"
@@ -22,7 +24,7 @@ func init() {
 }
 
 // browserSynopsis is browser's usage line, shared by help and the usage error.
-const browserSynopsis = "flywheel browser open <url> | snapshot | click <ref> | type <ref> <text> | eval <js> | screenshot <file> | run <script|-> --task ID [--session S] [--headed] [--dir DIR]"
+const browserSynopsis = "flywheel browser open <url> | snapshot | click <ref> | type <ref> <text> | eval <js> | screenshot <file> | run <script|-> --task ID [--session S] [--headed] [--lent] [--dir DIR]"
 
 // browserOptions holds the parsed browser flags.
 type browserOptions struct {
@@ -30,6 +32,7 @@ type browserOptions struct {
 	task    string
 	session string
 	headed  bool
+	lent    bool
 }
 
 // browserFlags defines browser's flags once, so help and run share them.
@@ -41,6 +44,7 @@ func browserFlags() (*flag.FlagSet, *browserOptions) {
 	fs.StringVar(&o.task, "task", os.Getenv("FLYWHEEL_TASK"), "the unit whose brief grants tools: browser; each step is recorded against it (default $FLYWHEEL_TASK)")
 	fs.StringVar(&o.session, "session", os.Getenv("FLYWHEEL_SESSION"), "the session recorded on each step (default $FLYWHEEL_SESSION)")
 	fs.BoolVar(&o.headed, "headed", false, "show the browser window instead of running headless")
+	fs.BoolVar(&o.lent, "lent", false, "drive a tab you lent with the flywheel browser extension, not a browser launched here (snapshot, click, type, screenshot, run)")
 	return fs, o
 }
 
@@ -94,6 +98,12 @@ func browserMain(args []string, stdout, stderr io.Writer) int {
 		}
 		steps = []browser.Step{s}
 	}
+	if o.lent {
+		if err := browserLentRefusal(steps); err != nil {
+			fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
+			return 2
+		}
+	}
 	if o.task == "" {
 		fmt.Fprintln(stderr, "flywheel browser: name the unit with --task (or FLYWHEEL_TASK): every browser action is a ledger event of a unit whose brief has a `tools: browser` line")
 		return 2
@@ -106,6 +116,9 @@ func browserMain(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
 		return 1
+	}
+	if o.lent {
+		return browserLent(dir, o, steps, verb == "run", stdout, stderr)
 	}
 	// Each unit has its own page and profile, so units that run at the same
 	// time never share a browser profile (a browser refuses a profile in use).
@@ -137,17 +150,27 @@ func browserMain(args []string, stdout, stderr io.Writer) int {
 	return browserSteps(b, dir, home, o, steps, verb == "run", stdout, stderr)
 }
 
-// browserSteps runs steps on b in order, recording each as a ledger event
-// before its error is reported, and saves the page it ends on. echo prints each
-// step's line before its output (run mode). It stops at the first error.
+// browserSteps runs steps on b in order and saves the page it ends on.
 func browserSteps(b *browser.Browser, dir, home string, o *browserOptions, steps []browser.Step, echo bool, stdout, stderr io.Writer) int {
+	code := runSteps(b.Do, dir, o, steps, echo, stdout, stderr)
+	if err := savePage(b, home); err != nil {
+		fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
+		code = 1
+	}
+	return code
+}
+
+// runSteps runs steps through do in order, recording each as a ledger event
+// before its error is reported. echo prints each step's line before its output
+// (run mode). It stops at the first error.
+func runSteps(do func(browser.Step) (string, error), dir string, o *browserOptions, steps []browser.Step, echo bool, stdout, stderr io.Writer) int {
 	code := 0
 	for _, s := range steps {
 		note := browserNote(s)
 		if echo {
 			fmt.Fprintf(stdout, "> %s\n", note)
 		}
-		out, stepErr := b.Do(s)
+		out, stepErr := do(s)
 		if err := flywheel.RecordTool(dir, "browser", o.task, o.session, note, stepErr); err != nil {
 			fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
 			code = 1
@@ -161,10 +184,6 @@ func browserSteps(b *browser.Browser, dir, home string, o *browserOptions, steps
 		if out != "" {
 			fmt.Fprintln(stdout, out)
 		}
-	}
-	if err := savePage(b, home); err != nil {
-		fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
-		code = 1
 	}
 	return code
 }
@@ -266,4 +285,55 @@ func browserScript(path string) ([]browser.Step, error) {
 		return nil, fmt.Errorf("script %s has no steps", name)
 	}
 	return steps, nil
+}
+
+// browserLentRefusal refuses a step a lent tab cannot take: the tab is the
+// user's own page, so flywheel does not navigate it or run script in it.
+func browserLentRefusal(steps []browser.Step) error {
+	for _, s := range steps {
+		if s.Verb == "open" || s.Verb == "eval" {
+			return errors.New("open and eval are not available on a lent tab")
+		}
+	}
+	return nil
+}
+
+// browserLent runs steps on a tab the user lent: each goes through the bridge
+// mailbox to the extension instead of a browser launched here, and is recorded
+// as a ledger event like any other step.
+func browserLent(dir string, o *browserOptions, steps []browser.Step, echo bool, stdout, stderr io.Writer) int {
+	bridge, err := browser.BridgeDir()
+	if err != nil {
+		fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
+		return 1
+	}
+	do := func(s browser.Step) (string, error) {
+		return browserLentStep(bridge, s)
+	}
+	return runSteps(do, dir, o, steps, echo, stdout, stderr)
+}
+
+// browserLentStep sends one step to the lent tab and waits for its answer. A
+// screenshot's image is written to the file the step names.
+func browserLentStep(bridge string, s browser.Step) (string, error) {
+	resp, err := browser.Ask(bridge, browser.Request{Verb: s.Verb, Args: s.Args}, 30*time.Second, time.Now)
+	if err != nil {
+		return "", err
+	}
+	if !resp.OK {
+		if resp.Error == "" {
+			return "", fmt.Errorf("%s: the lent tab failed", s.Verb)
+		}
+		return "", errors.New(resp.Error)
+	}
+	if s.Verb == "screenshot" {
+		data, err := base64.StdEncoding.DecodeString(resp.Data)
+		if err != nil {
+			return "", fmt.Errorf("screenshot %s: decode: %w", s.Args[0], err)
+		}
+		if err := os.WriteFile(s.Args[0], data, 0o644); err != nil {
+			return "", fmt.Errorf("screenshot: write %s: %w", s.Args[0], err)
+		}
+	}
+	return resp.Output, nil
 }

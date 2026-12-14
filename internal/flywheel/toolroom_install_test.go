@@ -47,7 +47,7 @@ func vetInstallTree(t *testing.T, dir, tree, verdict string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := RecordToolScan(dir, tree, sha); err != nil {
+	if err := RecordToolScan(dir, tree, sha, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ToolApprove(dir, ToolApproveOptions{Path: tree, Verdict: verdict, Session: "s1", Note: "reviewed"}); err != nil {

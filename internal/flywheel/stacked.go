@@ -200,12 +200,46 @@ func stackedFix(task, base, landedAs, baseTask string) string {
 	return fmt.Sprintf("base %s (unit %s) was squash-merged as %s; run: flywheel rebase %s", short7(base), baseTask, short7(landedAs), task)
 }
 
+// taskWorktreePath returns the worktree of task's branch fw/<task> under dir:
+// the task worktree <abs dir>/.flywheel/worktrees/<task> when it exists, else
+// the worktree that git worktree list --porcelain reports on refs/heads/fw/<task>
+// (a sibling a lead added with git worktree add -b fw/<task> ../fw-<task>). An
+// error names both places when neither holds the branch.
+func taskWorktreePath(dir, task string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	wt := filepath.Join(abs, ".flywheel", "worktrees", task)
+	if _, err := os.Stat(wt); err == nil {
+		return wt, nil
+	}
+	out, err := gitRead(abs, []string{"worktree", "list", "--porcelain"})
+	if err != nil {
+		return "", fmt.Errorf("list the worktrees of %s: %w", abs, err)
+	}
+	var path string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimRight(line, "\r")
+		switch {
+		case line == "":
+			path = ""
+		case strings.HasPrefix(line, "worktree "):
+			path = strings.TrimPrefix(line, "worktree ")
+		case line == "branch refs/heads/fw/"+task && path != "":
+			return filepath.FromSlash(path), nil
+		}
+	}
+	return "", fmt.Errorf("unit %s has no worktree on fw/%s (neither %s nor one in git worktree list); flywheel rebase acts only there", task, task, wt)
+}
+
 // RebaseUnit moves task's branch fw/<task> off its recorded base onto onto
 // (default: integration.branch, else main, else master) with `git rebase --onto <onto> <base>
-// fw/<task>`, run in the unit's task worktree <dir>/.flywheel/worktrees/<task>
-// only, with flywheel's own git environment (never a worker's guard). On a
-// conflict it lists the unmerged paths, runs `git rebase --abort` so the
-// branch is left as it was, and returns the paths with a nil error. On
+// fw/<task>`, run in the unit's task worktree only (taskWorktreePath: the
+// <dir>/.flywheel/worktrees/<task> worktree, or the sibling worktree git
+// reports on fw/<task>), with flywheel's own git environment (never a worker's
+// guard). On a conflict it lists the unmerged paths, runs `git rebase --abort`
+// so the branch is left as it was, and returns the paths with a nil error. On
 // success it appends a rebased event (Base the new base, Note "was <old>,
 // onto <onto>") so dispatchBase measures the unit from there (issue #414).
 // When the branch was rebased outside flywheel onto a newer integration
@@ -222,9 +256,9 @@ func RebaseUnit(dir, task, onto string) (newBase string, conflicts []string, err
 	if err != nil {
 		return "", nil, err
 	}
-	wt := filepath.Join(abs, ".flywheel", "worktrees", task)
-	if _, err := os.Stat(wt); err != nil {
-		return "", nil, fmt.Errorf("unit %s has no task worktree at %s; flywheel rebase acts only there", task, wt)
+	wt, err := taskWorktreePath(abs, task)
+	if err != nil {
+		return "", nil, err
 	}
 	if err := checkTaskWorktree(abs, wt, "fw/"+task); err != nil {
 		return "", nil, err

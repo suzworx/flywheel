@@ -1003,7 +1003,9 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 ### `rebased`
 - Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
   `git rebase --onto <onto> <base> fw/<task>` succeeded in the unit's task worktree
-  (`.flywheel/worktrees/<task>`; anywhere else the command refuses). `onto` defaults to the
+  (`.flywheel/worktrees/<task>`, else the sibling worktree `git worktree list` reports on
+  `fw/<task>`, as `git worktree add -b fw/<task> ../fw-<task>` makes; with neither the command
+  refuses). `onto` defaults to the
   integration branch (below); a configured one that does not resolve is an error naming
   `integration.branch`. On a conflict the rebase is aborted, the branch is left as it was, the conflicting paths
   are listed (exit 1) and nothing is recorded. A rebase done by hand is recorded with
@@ -1747,16 +1749,19 @@ working exactly as before.
 - Written by: the CLI only, via `flywheel toolroom vet <path> [--dir DIR]` when `DIR` holds a
   `.flywheel/` directory (the Tool room, [docs/toolroom.md](toolroom.md)).
 - Carries: `path` (the tree's key: its path relative to `DIR` when inside it, else its absolute
-  path with forward slashes) and `sha256` (the tree hash the report showed). No task.
+  path with forward slashes), `sha256` (the tree hash the report showed) and, with `--session`,
+  `session` (the session that read the report or built the tree). No task.
 - Effect: no status change. `Validate` requires `path` and `sha256` and refuses a task.
 
 ### `tool_vetted`
 - Written by: the CLI only, via `flywheel toolroom approve <path> --verdict approve|reject
   --session S --note TEXT`, after hashing the tree again: refused with rule `tool-not-vetted` (no
   `tool_scanned` for its key) or `tool-changed-since-vet` (the hash differs from the latest
-  `tool_scanned`), exit 6, recording nothing.
+  `tool_scanned`) or `tool-reviewer-not-independent` (the reviewing session recorded a
+  `tool_scanned` for the key, rule R2, unless `--same-session-reason` is given), exit 6, recording
+  nothing.
 - Carries: `path` (the key), `sha256`, `verdict` (`approve` or `reject`), `session` (the
-  reviewer) and `note`. No task.
+  reviewer), `note` and, with `--same-session-reason`, `reason`. No task.
 - Effect: no status change. `Validate` requires all five and refuses a task. The latest
   `tool_vetted` for a key is the verdict `flywheel toolroom install` checks.
 
@@ -2059,7 +2064,10 @@ gates (exit 5) without touching the log's legality.
   exists on the current tree, the reading may be taken on another tree `T` whose difference from
   the current tree lies entirely **outside the unit**'s `owns:` — every one of the task's readings
   must come from that same `T`, and the recorded `inspected` event's note then names `T` (`; reading
-  from tree <T> (diff outside owns)`). This is sound because every file the unit owns is
+  from tree <T> (diff outside owns)`). The relaxation never applies once the current tree has its
+  own owns reading that found paths outside owns, conflict markers or dropped lines: the latest
+  `owns_checked` on a tree wins over any older clean one, on that tree or another, and `inspect`
+  and `verify` both refuse with the outside-owns T3 refusal. This is sound because every file the unit owns is
   byte-identical between the measured tree and the inspected one, so the unit's own work *was*
   measured; it costs a little because a gate broader than the owned files could be broken by a
   neighbour's later change, and T3 accepts that risk deliberately — the alternative is that correct

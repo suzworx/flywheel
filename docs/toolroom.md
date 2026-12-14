@@ -130,7 +130,7 @@ On success it prints `wrote <path>`. Exit codes: 0 written, 1 error, 2 usage (no
 ## Vetting
 
 ```
-flywheel toolroom vet <path> [--json] [--dir DIR]
+flywheel toolroom vet <path> [--json] [--dir DIR] [--session S]
 ```
 
 `vet` lists the regular files under `<path>`, hashes the tree and flags what the rules find.
@@ -148,7 +148,7 @@ scripts/run.sh:0 executable: executable file
 ```
 
 - `--json` prints the report as indented JSON: `path`, `sha256`, `files` (`path`, `size`, `exec`) and `findings` (`file`, `line`, `rule`, `text`).
-- When `--dir` (default `.`) holds a `.flywheel/` directory, vet records a `tool_scanned` event with the tree's key and hash, so `approve` can check the reviewer read these exact bytes. Without one it records nothing.
+- When `--dir` (default `.`) holds a `.flywheel/` directory, vet records a `tool_scanned` event with the tree's key, its hash and `--session` (the session that read the report, or that built the tree), so `approve` can check the reviewer read these exact bytes. Without one it records nothing.
 - Exit codes: 0 the report printed (findings are information, not failure), 1 error (a missing path, or a symlink in the tree), 2 usage.
 
 ### The tree hash
@@ -184,7 +184,7 @@ Findings are sorted by file, line and rule.
 ## Approving
 
 ```
-flywheel toolroom approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR]
+flywheel toolroom approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR] [--same-session-reason TEXT]
 ```
 
 `approve` records the reviewer's verdict on the exact tree that was vetted, as a `tool_vetted` event: the tree's key, its hash, the verdict, the reviewer's session and the note (why the tool is wanted, rule R5, and what the review found).
@@ -192,6 +192,7 @@ It hashes the tree again and refuses (exit 6) when:
 
 - `tool-not-vetted`: no `toolroom vet` of that path is recorded; vet it and read the report first.
 - `tool-changed-since-vet`: the tree's hash differs from its latest vet; any byte changed after the report needs a new vet and a new review.
+- `tool-reviewer-not-independent` (rule R2): `--session` is a session that vetted the tree (any `tool_scanned` for its key, so the author of a custom tool vets it with its own session). Approve from another session, or pass `--same-session-reason TEXT`, which is recorded on the `tool_vetted` event as `reason`.
 
 A tree's key is its path relative to `--dir` when it is inside it, else its absolute path with forward slashes, so one tree has one key however it is named.
 A `reject` verdict is recorded the same way; `install` refuses a tree whose latest verdict is `reject`.
@@ -235,6 +236,7 @@ approved vendor/lint-skill 77aa01c9e2b3 changed
 - The state is `installed` (any install), else `approved` or `rejected` (the latest verdict), else `vetted`; the hash is the approved one, else the latest vetted one.
 - `changed` means the source tree no longer hashes to that hash: vet and approve it again before installing it.
 - Each install line ends `ok`, or `drift` when the installed tree no longer hashes to what was installed (an edit after install, or a deleted dir; rule R4).
+- `flywheel doctor` reports the same drift as warnings on stderr, one per drifted install, naming the reinstall command (`toolroom: <dest> drifted: installed <sha>, now <sha>; ...` or `toolroom: <dest> is missing: ...`); they do not change its exit code.
 - `--json` prints the items as a JSON array: `key`, `scanned`, `verdict`, `approved`, `session`, `source` (the source's hash now, `""` when it is missing), `changed`, `installs` (`dest`, `sha256`, `current`, `drift`) and `state`.
 - Exit codes: 0 printed (drift is information), 1 error, 2 usage.
 
