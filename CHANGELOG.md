@@ -1,5 +1,83 @@
 # Changelog
 
+## [0.87.0](https://github.com/suzworx/flywheel/compare/v0.86.0...v0.87.0) (2026-12-14)
+
+
+### Features
+
+* a factory-view row per workshop with its items, units, skips and escapes ([#993](https://github.com/suzworx/flywheel/issues/993)) ([21d568f](https://github.com/suzworx/flywheel/commit/21d568fc493d8b956c3f902da09ec962992d9c0e))
+* a goal's per-workshop wall time against budget, from the ledger ([#999](https://github.com/suzworx/flywheel/issues/999)) ([3384a26](https://github.com/suzworx/flywheel/commit/3384a26dcc9d67b1a2bfc72b0cd027621652fc00))
+* a sibling worktree on fw/&lt;task&gt; uses the main checkout's ledger without --dir ([#1025](https://github.com/suzworx/flywheel/issues/1025)) ([b57093f](https://github.com/suzworx/flywheel/commit/b57093f344a33354549ab07994b0c1e2f937daf1))
+* a unit planned with built-by: lead is validated, inspected and landed without --exception ([#1027](https://github.com/suzworx/flywheel/issues/1027)) ([90eb3f8](https://github.com/suzworx/flywheel/commit/90eb3f804fdf3a8971832a231fcd948f20941531))
+* a workshops section in config.json and a checked workshop: brief header ([#973](https://github.com/suzworx/flywheel/issues/973)) ([dfae898](https://github.com/suzworx/flywheel/commit/dfae898b8f1c2f940566c1f0084c881c7fd42c9b))
+* attest and land --pr accept lead edits claimed before the merge ([#1003](https://github.com/suzworx/flywheel/issues/1003)) ([cfe608a](https://github.com/suzworx/flywheel/commit/cfe608a4f2b11646189cc2b5278ec1749347579e))
+* bare flywheel verify checks the units landed or inspected since the last release ([#1026](https://github.com/suzworx/flywheel/issues/1026)) ([78c4f08](https://github.com/suzworx/flywheel/commit/78c4f089cba4cdb6f2705f59fb1993c14681a057))
+* config maps factory roles to workers and names the expensive models ([#969](https://github.com/suzworx/flywheel/issues/969)) ([9bac71a](https://github.com/suzworx/flywheel/commit/9bac71a9535631821043229d463b19f96bc3798f))
+* deliver a goal: PR, CI of the configured workflow, merge, deploy, smoke, verify ([#977](https://github.com/suzworx/flywheel/issues/977)) ([1356ca2](https://github.com/suzworx/flywheel/commit/1356ca230a6722a0ab4819e31f54ddc58ef10a7a))
+* flywheel browser drives a headless browser, each step a ledger event ([#983](https://github.com/suzworx/flywheel/issues/983)) ([f9ba5c4](https://github.com/suzworx/flywheel/commit/f9ba5c484566df5b3e750dfb54ead691f36c395b))
+* flywheel browser-host bridges lent tabs through a mailbox, with install for Chrome and Edge ([#1000](https://github.com/suzworx/flywheel/issues/1000)) ([4a91a19](https://github.com/suzworx/flywheel/commit/4a91a196bb23a18910083d8d3dc18ffed19cebce))
+* flywheel clock prints a goal's workshop times and signals overruns ([#1008](https://github.com/suzworx/flywheel/issues/1008)) ([b6c4de8](https://github.com/suzworx/flywheel/commit/b6c4de88e9bf60a3d5dc519a63da43b3572bcc39))
+* flywheel deliver &lt;goal&gt; takes a goal from its branch to a verified deployed build ([#992](https://github.com/suzworx/flywheel/issues/992)) ([ad3c8eb](https://github.com/suzworx/flywheel/commit/ad3c8ebef2e313329dded9126a62f59860f3e988))
+* flywheel desktop lists, focuses, clicks, types and screenshots, each a ledger event ([#997](https://github.com/suzworx/flywheel/issues/997)) ([fa7f200](https://github.com/suzworx/flywheel/commit/fa7f200295eaf9b4ad1bcdce89faa4769ba30096))
+* flywheel doctor warns about Tool room drift ([#1013](https://github.com/suzworx/flywheel/issues/1013)) ([090d509](https://github.com/suzworx/flywheel/commit/090d50983396f04778cc296c34103d2dce33b0d3))
+* flywheel help prints each subcommand's flags ([#1018](https://github.com/suzworx/flywheel/issues/1018)) ([f3cbc57](https://github.com/suzworx/flywheel/commit/f3cbc57ea00017f5d2a02dab08b3ee9b21cb0303))
+* flywheel init --factory sets the factory up ([#996](https://github.com/suzworx/flywheel/issues/996)) ([e7b07ae](https://github.com/suzworx/flywheel/commit/e7b07ae3f3690609296e7fc191ccd43a14b1e30f))
+* flywheel lint accepts several briefs ([#981](https://github.com/suzworx/flywheel/issues/981)) ([5008287](https://github.com/suzworx/flywheel/commit/50082873528d68130a5175b18e3e0bc695ba8382))
+* flywheel lint refuses a build or test unit staffed by an expensive model ([#986](https://github.com/suzworx/flywheel/issues/986)) ([65411ad](https://github.com/suzworx/flywheel/commit/65411ad73d363349c77ee16d2a5e5cdb592b67c8))
+* flywheel rebase works in a sibling worktree on fw/&lt;task&gt; ([#1015](https://github.com/suzworx/flywheel/issues/1015)) ([b18658f](https://github.com/suzworx/flywheel/commit/b18658f7ca1a1667626a7f06220fb8d4be21d61b))
+* flywheel retro improve, outcome and improvements ([#1012](https://github.com/suzworx/flywheel/issues/1012)) ([9148f09](https://github.com/suzworx/flywheel/commit/9148f091ac64603d4a1969ae7cbc414883267c5a))
+* flywheel shell reads the ledger into its panes ([#974](https://github.com/suzworx/flywheel/issues/974)) ([5459ef3](https://github.com/suzworx/flywheel/commit/5459ef3e8dfc654923f82d0c9a11b1144c28885f))
+* flywheel shell, one terminal workspace for the factory ([#988](https://github.com/suzworx/flywheel/issues/988)) ([a6dcfbf](https://github.com/suzworx/flywheel/commit/a6dcfbf07b1ed6a10434fe87708778e586418282))
+* flywheel toolroom approve records the reviewer's verdict on a vetted tree hash ([#982](https://github.com/suzworx/flywheel/issues/982)) ([93f302c](https://github.com/suzworx/flywheel/commit/93f302c98ec02bfd9cd25ac4a0140e3e3bd1acf3))
+* flywheel toolroom gaps lists missing tools per workshop; discover prints searches ([#1006](https://github.com/suzworx/flywheel/issues/1006)) ([9711adf](https://github.com/suzworx/flywheel/commit/9711adfda6dea17136600132ee1d986b5668e42b))
+* flywheel toolroom install copies an approved tree, pinned by its hash ([#989](https://github.com/suzworx/flywheel/issues/989)) ([2b04d9a](https://github.com/suzworx/flywheel/commit/2b04d9a2bc736c55445de1f930b796d51c9ef553))
+* flywheel toolroom scaffold writes skill, agent and brief skeletons from the profile ([#991](https://github.com/suzworx/flywheel/issues/991)) ([ebf3816](https://github.com/suzworx/flywheel/commit/ebf3816da907271bb56932bdf3710483a2087141))
+* flywheel toolroom status lists Tool room items and their drift ([#995](https://github.com/suzworx/flywheel/issues/995)) ([9b3f597](https://github.com/suzworx/flywheel/commit/9b3f5976799c526ffc027f6f19a969c1570bc961))
+* flywheel toolroom vet lists and flags a skill or tool tree before install ([#966](https://github.com/suzworx/flywheel/issues/966)) ([9876db7](https://github.com/suzworx/flywheel/commit/9876db79401639b638b7c756bfa835cd0ceb15dd))
+* flywheel tour runs the design gauge tour headless and records its counts ([#998](https://github.com/suzworx/flywheel/issues/998)) ([cabe14c](https://github.com/suzworx/flywheel/commit/cabe14cd76539520a5bb1d24f859fd3d65a269eb))
+* gate profiles per unit kind in flywheel lint ([#984](https://github.com/suzworx/flywheel/issues/984)) ([58b250d](https://github.com/suzworx/flywheel/commit/58b250db116c67fdfa0c9025219da8b2050c7039))
+* init --factory scaffolds workshop agents and context packs, measures budgets, writes a retro baseline ([#1011](https://github.com/suzworx/flywheel/issues/1011)) ([040a768](https://github.com/suzworx/flywheel/commit/040a7681454f442882ce850d11a0a6fd6effa160))
+* inspect says when only a rebase made its readings stale ([#1019](https://github.com/suzworx/flywheel/issues/1019)) ([fc0814c](https://github.com/suzworx/flywheel/commit/fc0814c9071fbb0f55268d70b1f574e0303802d4))
+* internal/browser drives Chrome and Edge over a CDP pipe ([#968](https://github.com/suzworx/flywheel/issues/968)) ([f1a5cf7](https://github.com/suzworx/flywheel/commit/f1a5cf72f35774ed9ce731784808e376d8711c4a))
+* internal/desktop drives the Windows desktop through user32 and gdi32 ([#972](https://github.com/suzworx/flywheel/issues/972)) ([e8be23e](https://github.com/suzworx/flywheel/commit/e8be23e3cff160d8bc59d671b19c1098ed033004))
+* land --commit --session records the landing's session ([#979](https://github.com/suzworx/flywheel/issues/979)) ([9df167d](https://github.com/suzworx/flywheel/commit/9df167d868423fddb433a247e3f86d377966c8d9))
+* land --merge reuses the inspected reading when the tree is unchanged ([#1005](https://github.com/suzworx/flywheel/issues/1005)) ([74b0c69](https://github.com/suzworx/flywheel/commit/74b0c6991f1275f8b09f8928a812056d01753867))
+* land --pr names the unit by its fw/&lt;task&gt; head branch ([#980](https://github.com/suzworx/flywheel/issues/980)) ([870f514](https://github.com/suzworx/flywheel/commit/870f514bb3951d2340be15bc5e79aee59c5a3097))
+* lint --base REF resolves owns against a stacked unit's base ([#1010](https://github.com/suzworx/flywheel/issues/1010)) ([68a6155](https://github.com/suzworx/flywheel/commit/68a6155c2033a9d28ededc6e95c1c2616b11c313))
+* lint --probe --workdir probes gates in a unit's tree ([#1004](https://github.com/suzworx/flywheel/issues/1004)) ([314b462](https://github.com/suzworx/flywheel/commit/314b46203c60ff82c013049004bf8778627936b7))
+* macOS and Linux X11 desktop backends ([#985](https://github.com/suzworx/flywheel/issues/985)) ([cd0a330](https://github.com/suzworx/flywheel/commit/cd0a3309f11aae73920be256f2f6a6be45e7e19d))
+* retro improvements as ledger events ([#994](https://github.com/suzworx/flywheel/issues/994)) ([e405682](https://github.com/suzworx/flywheel/commit/e405682c79fb3ec659edf26ca359bf679ab11239))
+* the flywheel bridge extension lends one tab at a time to flywheel browser --lent ([#1020](https://github.com/suzworx/flywheel/issues/1020)) ([cb74c75](https://github.com/suzworx/flywheel/commit/cb74c755ac26c2b1c9523b6f2b8f4cd63c07224f))
+* the layout engine of flywheel shell (panes, breakpoints, golden frames) ([#970](https://github.com/suzworx/flywheel/issues/970)) ([77f86d1](https://github.com/suzworx/flywheel/commit/77f86d15fd81782bba58d903eb247007665a92b6))
+* the owns-collision refusal names the holder's worktree and suggests needs: ([#1017](https://github.com/suzworx/flywheel/issues/1017)) ([f1804ab](https://github.com/suzworx/flywheel/commit/f1804ab15ad0267c1e7199559999f4f1c9eccc38))
+* toolroom approve refuses a reviewer who vetted the tree (R2) ([#1014](https://github.com/suzworx/flywheel/issues/1014)) ([8f3d017](https://github.com/suzworx/flywheel/commit/8f3d01790eeeb4994cb76b385fee5e9a9fc8858c))
+* transferred, skipped and escape events, recordable with flywheel log ([#987](https://github.com/suzworx/flywheel/issues/987)) ([4595d66](https://github.com/suzworx/flywheel/commit/4595d6687098d73da030bfc2add2c0aafdbaab9f))
+* warn at dispatch and in doctor when integration.branch is stale ([#976](https://github.com/suzworx/flywheel/issues/976)) ([bb770ab](https://github.com/suzworx/flywheel/commit/bb770abc3693532f287eff0befe546936e2a9698))
+
+
+### Bug Fixes
+
+* claim-edit can claim a lead edit in a --workdir unit's own tree ([#1001](https://github.com/suzworx/flywheel/issues/1001)) ([a2a3de0](https://github.com/suzworx/flywheel/commit/a2a3de02e142e1ea7b44b852de4ddc5a07fb07ab))
+* cmd/flywheel tests pass when run inside a task worktree ([#978](https://github.com/suzworx/flywheel/issues/978)) ([771dc78](https://github.com/suzworx/flywheel/commit/771dc789aa68febb5ec7c2f53e8e39754c446018))
+* commands run in a sibling fw/&lt;task&gt; worktree use the main ledger ([#1021](https://github.com/suzworx/flywheel/issues/1021)) ([e7af528](https://github.com/suzworx/flywheel/commit/e7af5286adc3bf0c95359b0be8f59ec5169448ef))
+* inspect and verify refuse a relaxed pass when the tree's latest owns reading found paths outside owns ([#1016](https://github.com/suzworx/flywheel/issues/1016)) ([064e728](https://github.com/suzworx/flywheel/commit/064e728c669d1d6986f0bb6a4042998f7380bbc2))
+* land --merge's owns check diffs against the base it rebased onto ([#975](https://github.com/suzworx/flywheel/issues/975)) ([33608bc](https://github.com/suzworx/flywheel/commit/33608bc414adae71fe745dbe2bd9b1a8b672ddac))
+* land --pr skips units that landed before the PR ([#1009](https://github.com/suzworx/flywheel/issues/1009)) ([1001e2f](https://github.com/suzworx/flywheel/commit/1001e2f0a30cdb9198ee5fedb7e7a28afcb52283))
+* lint's end-to-end warning ignores go test name filters ([#1002](https://github.com/suzworx/flywheel/issues/1002)) ([26827d3](https://github.com/suzworx/flywheel/commit/26827d33fdb5419bac92f6057f5ceb8d05d8726c))
+* the owns check attributes a --workdir sibling's edits to the unit dispatched there ([#990](https://github.com/suzworx/flywheel/issues/990)) ([40456f4](https://github.com/suzworx/flywheel/commit/40456f45c090cb0d3e0b45bed14f87535608589e))
+* validate recognises sibling worktrees on fw/&lt;task&gt; as task worktrees ([#1007](https://github.com/suzworx/flywheel/issues/1007)) ([71d91dc](https://github.com/suzworx/flywheel/commit/71d91dc842d0b14b46ce71a796590304c542560a))
+
+
+### Documentation
+
+* features.md model policy, worker-brief.md header keys. F6 ([#960](https://github.com/suzworx/flywheel/issues/960)). ([65411ad](https://github.com/suzworx/flywheel/commit/65411ad73d363349c77ee16d2a5e5cdb592b67c8))
+* workshop and Tool room designs, and the flywheel-designer skill ([#967](https://github.com/suzworx/flywheel/issues/967)) ([79aed17](https://github.com/suzworx/flywheel/commit/79aed17b8ed5996147cb01de1c6b8ef2435e9d7d))
+
+
+### Refactoring
+
+* inspect and verify share one T3 readings predicate ([#1023](https://github.com/suzworx/flywheel/issues/1023)) ([256924f](https://github.com/suzworx/flywheel/commit/256924fdba8b59d565116c6521ff93a938d3cae3))
+
 ## [0.86.0](https://github.com/suzworx/flywheel/compare/v0.85.0...v0.86.0) (2026-12-13)
 
 
