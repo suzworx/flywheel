@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("lint", "check brief files for problems\n    each line is labelled problem: or warning:, then a count line\n    --probe also runs each gate: once on the base tree (a failing gate warns, one that cannot start is a problem;\n      a full-suite gate failing while CI is green on that commit is a problem, rule host-dependent-gate, lint.probe_ci)\n    --task ID with --probe records each probe in the ledger, so validate and explain can tell a broken gate from broken work\n    without --probe, a kind: fix brief warns that run refuses it (rule red-first) until a red base probe is recorded with --probe --task\n    exit 1 on any problem; warnings alone exit 0", runLint)
-	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
+	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
 }
 
 // lintOptions holds the parsed lint flags.
@@ -21,6 +21,7 @@ type lintOptions struct {
 	probe   bool
 	task    string
 	workdir string
+	base    string
 }
 
 // lintFlags defines lint's flags once, so help and run share them.
@@ -32,6 +33,7 @@ func lintFlags() (*flag.FlagSet, *lintOptions) {
 	fs.BoolVar(&o.probe, "probe", false, "run each gate: once in the target directory after a clean lint")
 	fs.StringVar(&o.task, "task", "", "with --probe, record each probe as a gate_probed event for this task")
 	fs.StringVar(&o.workdir, "workdir", "", "with --probe, run the gates in this git working tree of the same repository (a unit's --workdir tree); probes are still recorded in --dir's ledger")
+	fs.StringVar(&o.base, "base", "", "resolve owns against REF's tree instead of the checkout or the integration ref (a unit stacked on an unmerged branch)")
 	return fs, o
 }
 
@@ -45,7 +47,7 @@ func sameAbs(a, b string) bool {
 
 // lintUsage prints the flywheel lint usage line.
 func lintUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--dir DIR]")
+	fmt.Fprintln(w, "usage: flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]")
 }
 
 // runLint implements `flywheel lint <brief>...`: lint each brief in the order
@@ -118,7 +120,7 @@ func runLint(args []string) {
 // reports whether it had a problem or could not be read. It returns rather
 // than exiting, so runLint can lint every brief before it exits.
 func lintOne(o *lintOptions, brief string) bool {
-	res, err := flywheel.LintBrief(o.dir, brief)
+	res, err := flywheel.LintBriefBase(o.dir, brief, o.base)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "flywheel lint: %v\n", err)
 		return true
