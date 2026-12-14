@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("staff", "register a factory role on the floor", runStaff)
-	registerHelp("staff", "flywheel staff --role lead --session S [--model M] [--note N] [--dir DIR]", func() *flag.FlagSet { fs, _ := staffFlags(); return fs })
+	registerOptions("staff", "flywheel staff --role lead --session S [--model M] [--note N] [--dir DIR]", staffFlags)
 }
 
 // staffOptions holds the parsed staff flags.

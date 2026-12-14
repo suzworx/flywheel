@@ -15,7 +15,7 @@ const clockUsageLine = "flywheel clock <goal> [--json] [--no-signal] [--dir DIR]
 
 func init() {
 	register("clock", "print a goal's wall time per workshop against its budgets, and record a workshop-over signal for each over-budget workshop", runClock)
-	registerHelp("clock", clockUsageLine, func() *flag.FlagSet { fs, _ := clockFlags(); return fs })
+	registerOptions("clock", clockUsageLine, clockFlags)
 }
 
 // clockOptions holds the parsed clock flags.

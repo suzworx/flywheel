@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("trace", "print everything one session did, across tasks", runTrace)
-	registerHelp("trace", "flywheel trace <session> [--dir DIR]", func() *flag.FlagSet { fs, _ := traceFlags(); return fs })
+	registerOptions("trace", "flywheel trace <session> [--dir DIR]", traceFlags)
 }
 
 // traceOptions holds the parsed trace flags.

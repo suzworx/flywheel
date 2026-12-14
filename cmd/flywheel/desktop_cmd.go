@@ -18,7 +18,7 @@ import (
 
 func init() {
 	register("desktop", "drive the desktop: list windows, focus one, click, type, screenshot; every action is a ledger event of a unit whose brief has tools: desktop", runDesktop)
-	registerHelp("desktop", desktopSynopsis, func() *flag.FlagSet { fs, _ := desktopFlags(); return fs })
+	registerOptions("desktop", desktopSynopsis, desktopFlags)
 }
 
 // desktopSynopsis is desktop's usage line, shared by help and the usage error.

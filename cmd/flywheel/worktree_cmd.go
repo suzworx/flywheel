@@ -17,7 +17,7 @@ const worktreeUsageLine = "flywheel worktree remove <path> [--discard --session 
 
 func init() {
 	register("worktree", "remove a lead's linked worktree, refusing to drop uncommitted edits off the record; or recommit a task worktree's attempt against its amended owns", runWorktree)
-	registerHelp("worktree", worktreeUsageLine, func() *flag.FlagSet { fs, _ := worktreeFlags(); return fs })
+	registerOptions("worktree", worktreeUsageLine, worktreeFlags)
 }
 
 // worktreeOptions holds the parsed worktree flags.

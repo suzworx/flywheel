@@ -16,7 +16,7 @@ const shipUsageLine = "flywheel ship <task> [--integration BRANCH] [--workdir PA
 
 func init() {
 	register("ship", "take a passed unit to landed: commit its leftovers, merge the integration branch into fw/<task>, re-run its gates, push, open or reuse the PR, wait for CI, squash merge, record the landing and close the issue", runShip)
-	registerHelp("ship", shipUsageLine, func() *flag.FlagSet { fs, _ := shipFlags(); return fs })
+	registerOptions("ship", shipUsageLine, shipFlags)
 }
 
 // shipOptions holds the parsed ship flags.

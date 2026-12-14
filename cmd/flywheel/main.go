@@ -22,6 +22,8 @@ type command struct {
 	summary string
 	usage   string
 	flags   func() *flag.FlagSet
+	// options is the flags builder keeping its bound options, for the flag guards in flags_test.go.
+	options func() (*flag.FlagSet, any)
 	subs    []subHelp
 }
 
@@ -50,6 +52,16 @@ func registerHelp(name string, usage string, flags func() *flag.FlagSet) {
 	c := commands[name]
 	c.usage = usage
 	c.flags = flags
+	commands[name] = c
+}
+
+// registerOptions is registerHelp for a command whose flags builder returns its
+// FlagSet and bound options: help shows the FlagSet, and the flag guards in
+// flags_test.go read the options through command.options.
+func registerOptions[T any](name, usage string, mk func() (*flag.FlagSet, T)) {
+	registerHelp(name, usage, func() *flag.FlagSet { fs, _ := mk(); return fs })
+	c := commands[name]
+	c.options = func() (*flag.FlagSet, any) { fs, o := mk(); return fs, o }
 	commands[name] = c
 }
 

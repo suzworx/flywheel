@@ -14,7 +14,7 @@ import (
 
 func init() {
 	register("stats", "print the factory's own numbers: rates, corrections, cost", runStats)
-	registerHelp("stats", statsUsageLine, func() *flag.FlagSet { fs, _ := statsFlags(); return fs })
+	registerOptions("stats", statsUsageLine, statsFlags)
 }
 
 // statsUsageLine is flywheel stats's usage.

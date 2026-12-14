@@ -14,7 +14,7 @@ import (
 
 func init() {
 	register("status", "print the factory's deterministic summary", runStatus)
-	registerHelp("status", "flywheel status [--dir DIR] [--now RFC3339] [--json] [--health [--stale-after D]]", func() *flag.FlagSet { fs, _ := statusFlags(); return fs })
+	registerOptions("status", "flywheel status [--dir DIR] [--now RFC3339] [--json] [--health [--stale-after D]]", statusFlags)
 }
 
 // statusOptions holds the parsed status flags.

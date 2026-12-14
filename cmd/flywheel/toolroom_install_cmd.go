@@ -12,7 +12,7 @@ func init() {
 	toolroomSubs["install"] = toolroomSub{usage: "install <path> --as NAME [--replace] [--dir DIR]", run: runToolroomInstall}
 	// Rendered again so the install usage line appears in the toolroom help,
 	// as toolroom_approve_cmd.go does for approve.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomInstallOptions holds the flags of `toolroom install`.

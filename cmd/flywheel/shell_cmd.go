@@ -14,7 +14,7 @@ import (
 
 func init() {
 	register("shell", "one terminal workspace: workshops, units, the ledger log, browser and desktop", runShell)
-	registerHelp("shell", "flywheel shell [flags]", func() *flag.FlagSet { fs, _ := shellFlags(); return fs })
+	registerOptions("shell", "flywheel shell [flags]", shellFlags)
 }
 
 // shellOptions holds the parsed shell flags.

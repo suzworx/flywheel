@@ -14,7 +14,7 @@ func init() {
 	toolroomSubs["status"] = toolroomSub{usage: "status [--json] [--dir DIR]", run: runToolroomStatus}
 	// Rendered again so the status usage line appears in the toolroom help,
 	// as toolroom_approve_cmd.go does for approve.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomStatusOptions holds the flags of `toolroom status`.

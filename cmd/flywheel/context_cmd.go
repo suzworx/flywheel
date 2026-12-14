@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("context", "print a compact pack of the factory's state for a joining agent", runContext)
-	registerHelp("context", "flywheel context [--json] [--learnings N] [--role R] [--dir DIR]", func() *flag.FlagSet { fs, _ := contextFlags(); return fs })
+	registerOptions("context", "flywheel context [--json] [--learnings N] [--role R] [--dir DIR]", contextFlags)
 }
 
 // contextOptions holds the parsed context flags.

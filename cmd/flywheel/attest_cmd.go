@@ -13,7 +13,7 @@ import (
 
 func init() {
 	register("attest", "record gate readings a named external run measured on a commit", runAttest)
-	registerHelp("attest", attestUsageLine, func() *flag.FlagSet { fs, _ := attestFlags(); return fs })
+	registerOptions("attest", attestUsageLine, attestFlags)
 }
 
 const attestUsageLine = "flywheel attest <task> --commit SHA --evidence URL --session S [--scope tasks:a,b] [--dir DIR]"

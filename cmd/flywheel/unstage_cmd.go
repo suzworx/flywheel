@@ -11,7 +11,7 @@ import (
 
 func init() {
 	register("unstage", "remove a unit's staging copies once validate applied them", runUnstage)
-	registerHelp("unstage", "flywheel unstage <task> [--workdir DIR] [--dir DIR]", func() *flag.FlagSet { fs, _ := unstageFlags(); return fs })
+	registerOptions("unstage", "flywheel unstage <task> [--workdir DIR] [--dir DIR]", unstageFlags)
 }
 
 // unstageOptions holds the parsed unstage flags.

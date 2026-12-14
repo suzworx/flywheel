@@ -14,7 +14,7 @@ const checkpointUsageLine = "flywheel checkpoint list [<task>] | diff|restore|dr
 
 func init() {
 	register("checkpoint", "list, diff, restore or drop the snapshots of interrupted attempts", runCheckpoint)
-	registerHelp("checkpoint", checkpointUsageLine, func() *flag.FlagSet { fs, _ := checkpointFlags(); return fs })
+	registerOptions("checkpoint", checkpointUsageLine, checkpointFlags)
 }
 
 // checkpointOptions holds the parsed checkpoint flags.

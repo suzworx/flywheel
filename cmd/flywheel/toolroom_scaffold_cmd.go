@@ -12,7 +12,7 @@ func init() {
 	toolroomSubs["scaffold"] = toolroomSub{usage: "scaffold <skill|agent|brief> <name> [--workshop W] [--dir DIR]", run: runToolroomScaffold}
 	// toolroom_cmd.go's init rendered the toolroom usage before this file's
 	// init added scaffold to toolroomSubs, so the help is rendered again here.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomScaffoldOptions holds the flags of `toolroom scaffold`.

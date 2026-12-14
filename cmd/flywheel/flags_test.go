@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,72 +13,6 @@ import (
 
 	"github.com/suzworx/flywheel/internal/flywheel"
 )
-
-// flagsAny is any command's flags builder keeping its options pointer.
-type flagsAny func() (*flag.FlagSet, any)
-
-// allFlagsFuncs pairs every registered command with its flags builder,
-// keeping the options pointer that registerHelp's help hook discards, so
-// guards below can read each command's own bound values. Add new commands.
-var allFlagsFuncs = map[string]flagsAny{
-	"init":         func() (*flag.FlagSet, any) { fs, o := initFlags(); return fs, o },
-	"log":          func() (*flag.FlagSet, any) { fs, o := logFlags(); return fs, o },
-	"state":        func() (*flag.FlagSet, any) { fs, o := stateFlags(); return fs, o },
-	"factory":      func() (*flag.FlagSet, any) { fs, o := factoryFlags(); return fs, o },
-	"run":          func() (*flag.FlagSet, any) { fs, o := runFlags(); return fs, o },
-	"validate":     func() (*flag.FlagSet, any) { fs, o := validateFlags(); return fs, o },
-	"inspect":      func() (*flag.FlagSet, any) { fs, o := inspectFlags(); return fs, o },
-	"verify":       func() (*flag.FlagSet, any) { fs, o := verifyFlags(); return fs, o },
-	"staff":        func() (*flag.FlagSet, any) { fs, o := staffFlags(); return fs, o },
-	"land":         func() (*flag.FlagSet, any) { fs, o := landFlags(); return fs, o },
-	"attest":       func() (*flag.FlagSet, any) { fs, o := attestFlags(); return fs, o },
-	"observe":      func() (*flag.FlagSet, any) { fs, o := observeFlags(); return fs, o },
-	"status":       func() (*flag.FlagSet, any) { fs, o := statusFlags(); return fs, o },
-	"next":         func() (*flag.FlagSet, any) { fs, o := nextFlags(); return fs, o },
-	"goal":         func() (*flag.FlagSet, any) { fs, o := goalFlags(); return fs, o },
-	"controller":   func() (*flag.FlagSet, any) { fs, o := controllerFlags(); return fs, o },
-	"lint":         func() (*flag.FlagSet, any) { fs, o := lintFlags(); return fs, o },
-	"handoff":      func() (*flag.FlagSet, any) { fs, o := handoffFlags(); return fs, o },
-	"cost":         func() (*flag.FlagSet, any) { fs, o := costFlags(); return fs, o },
-	"stats":        func() (*flag.FlagSet, any) { fs, o := statsFlags(); return fs, o },
-	"supervise":    func() (*flag.FlagSet, any) { fs, o := superviseFlags(); return fs, o },
-	"trace":        func() (*flag.FlagSet, any) { fs, o := traceFlags(); return fs, o },
-	"explain":      func() (*flag.FlagSet, any) { fs, o := explainFlags(); return fs, o },
-	"claim":        func() (*flag.FlagSet, any) { fs, o := claimFlags(); return fs, o },
-	"release":      func() (*flag.FlagSet, any) { fs, o := releaseFlags(); return fs, o },
-	"claims":       func() (*flag.FlagSet, any) { fs, o := claimsFlags(); return fs, o },
-	"claim-edit":   func() (*flag.FlagSet, any) { fs, o := claimEditFlags(); return fs, o },
-	"review":       func() (*flag.FlagSet, any) { fs, o := reviewFlags(); return fs, o },
-	"audit":        func() (*flag.FlagSet, any) { fs, o := auditFlags(); return fs, o },
-	"doctor":       func() (*flag.FlagSet, any) { fs, o := doctorFlags(); return fs, o },
-	"ledger":       func() (*flag.FlagSet, any) { fs, o := ledgerBackupFlags(); return fs, o },
-	"feedback":     func() (*flag.FlagSet, any) { fs, o := feedbackFlags(); return fs, o },
-	"gate":         func() (*flag.FlagSet, any) { fs, o := gateFlags(); return fs, o },
-	"watch":        func() (*flag.FlagSet, any) { fs, o := watchFlags(); return fs, o },
-	"wait":         func() (*flag.FlagSet, any) { fs, o := waitFlags(); return fs, o },
-	"browser":      func() (*flag.FlagSet, any) { fs, o := browserFlags(); return fs, o },
-	"tour":         func() (*flag.FlagSet, any) { fs, o := tourFlags(); return fs, o },
-	"browser-host": func() (*flag.FlagSet, any) { fs, o := browserHostFlags(); return fs, o },
-	"desktop":      func() (*flag.FlagSet, any) { fs, o := desktopFlags(); return fs, o },
-	"shell":        func() (*flag.FlagSet, any) { fs, o := shellFlags(); return fs, o },
-	"context":      func() (*flag.FlagSet, any) { fs, o := contextFlags(); return fs, o },
-	"upgrade":      func() (*flag.FlagSet, any) { fs, o := upgradeFlags(); return fs, o },
-	"rebase":       func() (*flag.FlagSet, any) { fs, o := rebaseFlags(); return fs, o },
-	"recover":      func() (*flag.FlagSet, any) { fs, o := recoverFlags(); return fs, o },
-	"checkpoint":   func() (*flag.FlagSet, any) { fs, o := checkpointFlags(); return fs, o },
-	"worktree":     func() (*flag.FlagSet, any) { fs, o := worktreeFlags(); return fs, o },
-	"retro":        func() (*flag.FlagSet, any) { fs, o := retroFlags(); return fs, o },
-	"clock":        func() (*flag.FlagSet, any) { fs, o := clockFlags(); return fs, o },
-	"brief":        func() (*flag.FlagSet, any) { fs, o := briefFlags(); return fs, o },
-	"ship":         func() (*flag.FlagSet, any) { fs, o := shipFlags(); return fs, o },
-	"deliver":      func() (*flag.FlagSet, any) { fs, o := deliverFlags(); return fs, o },
-	"schedule":     func() (*flag.FlagSet, any) { fs, o := scheduleFlags(true); return fs, o },
-	"suspend":      func() (*flag.FlagSet, any) { fs, o := suspendFlags(); return fs, o },
-	"resume":       func() (*flag.FlagSet, any) { fs, o := resumeFlags(); return fs, o },
-	"fleet":        func() (*flag.FlagSet, any) { fs, o := fleetFlags("add"); return fs, o },
-	"unstage":      func() (*flag.FlagSet, any) { fs, o := unstageFlags(); return fs, o },
-	"toolroom":     func() (*flag.FlagSet, any) { fs, o := toolroomProfileFlags(); return fs, o },
-}
 
 // TestFleetFlagsBind checks add's --name and list/status's --json reach the
 // bound options, and each subcommand takes only its own flags (issue #585).
@@ -529,12 +462,11 @@ func TestDirFlagsReachEveryRegistryCommand(t *testing.T) {
 		if c.flags == nil {
 			continue
 		}
-		mk, ok := allFlagsFuncs[name]
-		if !ok {
-			t.Errorf("%s: flags registered but missing from allFlagsFuncs", name)
+		if c.options == nil {
+			t.Errorf("%s: flags registered with registerHelp; use registerOptions so the flag guards can read its options", name)
 			continue
 		}
-		fs, o := mk()
+		fs, o := c.options()
 		if fs.Lookup("dir") == nil {
 			continue
 		}
@@ -545,6 +477,29 @@ func TestDirFlagsReachEveryRegistryCommand(t *testing.T) {
 		}
 		if got := optionDir(o); got != want {
 			t.Errorf("%s: --dir %s ignored by bound options (got %q)", name, want, got)
+		}
+	}
+}
+
+// TestRegisterOptionsKeepsOptions checks every command registered with
+// registerOptions hands back its FlagSet and bound options, and that the two
+// flags builders agree on the FlagSet's name.
+func TestRegisterOptionsKeepsOptions(t *testing.T) {
+	t.Parallel()
+	for name, c := range commands {
+		if c.options == nil {
+			continue
+		}
+		fs, o := c.options()
+		if fs == nil {
+			t.Errorf("%s: options returned a nil FlagSet", name)
+			continue
+		}
+		if o == nil {
+			t.Errorf("%s: options returned nil bound options", name)
+		}
+		if got, want := c.flags().Name(), fs.Name(); got != want {
+			t.Errorf("%s: flags and options FlagSets named %q and %q", name, got, want)
 		}
 	}
 }

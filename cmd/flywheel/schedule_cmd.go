@@ -16,7 +16,7 @@ const scheduleUsageLine = "flywheel schedule install [--every D] [--dir DIR] [--
 
 func init() {
 	register("schedule", "keep the controller waking with an OS scheduled task\n    install            run `flywheel controller --once` every --every (default 15m);\n                       --fleet: a separate per-user task running `flywheel fleet watch --once` (default 5m)\n    status             say whether the task is installed (--fleet: the fleet task)\n    remove             delete the task (--fleet: the fleet task)", runSchedule)
-	registerHelp("schedule", scheduleUsageLine, func() *flag.FlagSet { fs, _ := scheduleFlags(true); return fs })
+	registerOptions("schedule", scheduleUsageLine, func() (*flag.FlagSet, *scheduleOptions) { return scheduleFlags(true) })
 }
 
 // scheduleOptions holds the parsed schedule flags.

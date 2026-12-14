@@ -12,7 +12,7 @@ func init() {
 	toolroomSubs["approve"] = toolroomSub{usage: "approve <path> --verdict approve|reject --session S --note TEXT [--dir DIR] [--same-session-reason TEXT]", run: runToolroomApprove}
 	// Rendered again so the approve usage line appears in the toolroom help,
 	// as toolroom_vet_cmd.go does for vet.
-	registerHelp("toolroom", toolroomUsageLines(), func() *flag.FlagSet { fs, _ := toolroomProfileFlags(); return fs })
+	registerOptions("toolroom", toolroomUsageLines(), toolroomProfileFlags)
 }
 
 // toolroomApproveOptions holds the flags of `toolroom approve`.

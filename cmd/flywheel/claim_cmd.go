@@ -14,11 +14,11 @@ import (
 
 func init() {
 	register("claim", "claim a task so another lead knows it is driven", runClaim)
-	registerHelp("claim", "flywheel claim <task> [--session S] [--ttl D] [--note TEXT] [--force] [--dir DIR]", func() *flag.FlagSet { fs, _ := claimFlags(); return fs })
+	registerOptions("claim", "flywheel claim <task> [--session S] [--ttl D] [--note TEXT] [--force] [--dir DIR]", claimFlags)
 	register("release", "release a claimed task", runRelease)
-	registerHelp("release", "flywheel release <task> [--session S] [--force] [--dir DIR]", func() *flag.FlagSet { fs, _ := releaseFlags(); return fs })
+	registerOptions("release", "flywheel release <task> [--session S] [--force] [--dir DIR]", releaseFlags)
 	register("claims", "list every claim on the floor", runClaimsList)
-	registerHelp("claims", "flywheel claims [--json] [--dir DIR]", func() *flag.FlagSet { fs, _ := claimsFlags(); return fs })
+	registerOptions("claims", "flywheel claims [--json] [--dir DIR]", claimsFlags)
 }
 
 // claimOptions holds the parsed claim flags.

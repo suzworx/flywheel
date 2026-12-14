@@ -15,7 +15,7 @@ import (
 
 func init() {
 	register("claim-edit", "declare a lead's own mid-wave edit so the owns check attributes it", runClaimEdit)
-	registerHelp("claim-edit", "flywheel claim-edit --paths P1,P2 --session S [--worktree|--workdir DIR] [--note TEXT] [--dir DIR]", func() *flag.FlagSet { fs, _ := claimEditFlags(); return fs })
+	registerOptions("claim-edit", "flywheel claim-edit --paths P1,P2 --session S [--worktree|--workdir DIR] [--note TEXT] [--dir DIR]", claimEditFlags)
 }
 
 // claimEditOptions holds the parsed claim-edit flags.

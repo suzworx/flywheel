@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("explain", "tell one task's whole story from the ledger", runExplain)
-	registerHelp("explain", "flywheel explain <task> [--json] [--dir DIR]", func() *flag.FlagSet { fs, _ := explainFlags(); return fs })
+	registerOptions("explain", "flywheel explain <task> [--json] [--dir DIR]", explainFlags)
 }
 
 // explainOptions holds the parsed explain flags.

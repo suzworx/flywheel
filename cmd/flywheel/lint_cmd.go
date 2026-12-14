@@ -12,7 +12,7 @@ import (
 
 func init() {
 	register("lint", "check brief files for problems\n    each line is labelled problem: or warning:, then a count line\n    --probe also runs each gate: once on the base tree (a failing gate warns, one that cannot start is a problem;\n      a full-suite gate failing while CI is green on that commit is a problem, rule host-dependent-gate, lint.probe_ci)\n    --task ID with --probe records each probe in the ledger, so validate and explain can tell a broken gate from broken work\n    without --probe, a kind: fix brief warns that run refuses it (rule red-first) until a red base probe is recorded with --probe --task\n    exit 1 on any problem; warnings alone exit 0", runLint)
-	registerHelp("lint", "flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]", func() *flag.FlagSet { fs, _ := lintFlags(); return fs })
+	registerOptions("lint", "flywheel lint <brief>... [--probe [--task ID] [--workdir PATH]] [--base REF] [--dir DIR]", lintFlags)
 }
 
 // lintOptions holds the parsed lint flags.

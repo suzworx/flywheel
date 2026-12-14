@@ -17,7 +17,7 @@ import (
 
 func init() {
 	register("factory", "live dashboard of the factory floor", runFactory)
-	registerHelp("factory", "flywheel factory [flags]", func() *flag.FlagSet { fs, _ := factoryFlags(); return fs })
+	registerOptions("factory", "flywheel factory [flags]", factoryFlags)
 }
 
 // factoryOptions holds the parsed factory flags.

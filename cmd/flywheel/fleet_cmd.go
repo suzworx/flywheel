@@ -21,7 +21,7 @@ const fleetUsageLine = "flywheel fleet add <path> [--name N] | remove <name> | l
 
 func init() {
 	register("fleet", "one merged view of every factory root and its ledgers\n    add <path>         register a root (--name, default its base)\n    remove <name>      unregister a root\n    list               the roots and the ledgers discovered under them\n    status             one row per ledger: units, andon, state, health, last event;\n                       idle worktree ledgers fold into one row per root (--all lists them)\n    learnings          sync every ledger's learnings into the pending queue, then list it;\n                       --all lists every learning, --done <key|title prefix> / --done-all drain;\n                       --since D bounds the first sync, --import-seen FILE marks triaged titles seen\n    watch              print what is new since the last watch: learnings, andons, state\n                       changes, stale health; --notify CMD runs per item, --once runs once;\n                       the first run only records a baseline, --report-all prints everything", runFleet)
-	registerHelp("fleet", fleetUsageLine, func() *flag.FlagSet { fs, _ := fleetFlags("add"); return fs })
+	registerOptions("fleet", fleetUsageLine, func() (*flag.FlagSet, *fleetOptions) { return fleetFlags("add") })
 }
 
 // fleetOptions holds the parsed fleet flags.
