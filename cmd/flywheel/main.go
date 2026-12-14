@@ -157,6 +157,9 @@ func main() {
 		os.Exit(flywheel.GitGuard(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) // issue #319
 	}
 	args := os.Args[1:]
+	if len(args) > 0 && strings.HasPrefix(args[0], "chrome-extension://") {
+		runBrowserHost(nil) // Chrome starts the native messaging host with the extension's origin
+	}
 	if len(args) == 0 {
 		if bareAction(flywheelDirExists()) == "factory" {
 			runFactory(nil)

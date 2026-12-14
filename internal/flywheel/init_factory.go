@@ -1,11 +1,13 @@
 package flywheel
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // DefaultWorkshops are the seven workshops of the 15-minute takt (epic #960).
@@ -46,6 +48,12 @@ type FactorySetup struct {
 // .flywheel/templates/. Nothing the user set is overwritten unless force is
 // set. The profile is derived, so it is always rewritten.
 func InitFactory(dir string, force bool) (FactorySetup, error) {
+	return initFactory(dir, force, time.Now())
+}
+
+// initFactory is InitFactory with the clock injected: now stamps the retro
+// baseline, and the budgets are measured from the ledger in dir.
+func initFactory(dir string, force bool, now time.Time) (FactorySetup, error) {
 	var setup FactorySetup
 	cfgPath := filepath.Join(dir, ".flywheel", configFileName)
 	cfg, exists, err := LoadConfig(dir)
@@ -56,10 +64,28 @@ func InitFactory(dir string, force bool) (FactorySetup, error) {
 		return setup, fmt.Errorf("init --factory: %s is missing; run flywheel init first", cfgPath)
 	}
 	root := repoTop(dir)
+	events, err := ReadEvents(dir)
+	if err != nil {
+		return setup, fmt.Errorf("init --factory: read the ledger in %s: %w", dir, err)
+	}
+	baseline := MeasureBaseline(events, now)
 
 	if len(cfg.Workshops) == 0 || force {
 		cfg.Workshops = DefaultWorkshops()
 		setup.add("workshops", "set", strings.Join(cfg.WorkshopNames(), ", "))
+		measured, notes := MeasuredBudgets(baseline, cfg.Workshops)
+		result := "kept"
+		for i := range measured {
+			if measured[i].Budget != cfg.Workshops[i].Budget {
+				result = "set"
+			}
+		}
+		detail := strings.Join(notes, "; ")
+		if detail == "" {
+			detail = "default budgets kept"
+		}
+		cfg.Workshops = measured
+		setup.add("budgets", result, detail)
 	} else {
 		setup.add("workshops", "kept", strings.Join(cfg.WorkshopNames(), ", "))
 	}
@@ -104,15 +130,6 @@ func InitFactory(dir string, force bool) (FactorySetup, error) {
 		return setup, fmt.Errorf("init --factory: write %s: %w", cfgPath, err)
 	}
 
-	p, err := DetectProfile(root)
-	if err != nil {
-		return setup, fmt.Errorf("init --factory: detect the Tool room profile in %s: %w", root, err)
-	}
-	if err := WriteProfile(root, p); err != nil {
-		return setup, fmt.Errorf("init --factory: %w", err)
-	}
-	setup.add("profile", "written", ".flywheel/toolroom/profile.json")
-
 	tdir := filepath.Join(dir, ".flywheel", "templates")
 	if err := os.MkdirAll(tdir, 0o755); err != nil {
 		return setup, fmt.Errorf("init --factory: create %s: %w", tdir, err)
@@ -136,7 +153,61 @@ func InitFactory(dir string, force bool) (FactorySetup, error) {
 	}
 	setup.add("templates", templates, strings.Join(notes, ", "))
 
+	scaffolded, kept := 0, 0
+	scaffold := func(kind, name, workshop string) error {
+		_, err := Scaffold(root, kind, name, workshop)
+		var refusal *RuleRefusal
+		switch {
+		case err == nil:
+			scaffolded++
+		case errors.As(err, &refusal) && refusal.Rule == "scaffold-exists":
+			kept++
+		default:
+			return fmt.Errorf("init --factory: %w", err)
+		}
+		return nil
+	}
+	for _, w := range cfg.Workshops {
+		if err := scaffold("agent", w.Name+"-agent", w.Name); err != nil {
+			return setup, err
+		}
+	}
+	var contexts []string
+	for _, l := range cfg.Lines {
+		contexts = append(contexts, l.Name+"-context")
+	}
+	if len(contexts) == 0 {
+		contexts = []string{"project-context"}
+	}
+	for _, name := range contexts {
+		if err := scaffold("skill", name, "build"); err != nil {
+			return setup, err
+		}
+	}
+	scaffoldResult := "kept"
+	if scaffolded > 0 {
+		scaffoldResult = "written"
+	}
+	setup.add("scaffold", scaffoldResult, fmt.Sprintf("%d written, %d kept", scaffolded, kept))
+
+	// The profile is written after the scaffold so it lists the agents and
+	// skills that now exist; it is derived, so a second run rewrites the same bytes.
+	p, err := DetectProfile(root)
+	if err != nil {
+		return setup, fmt.Errorf("init --factory: detect the Tool room profile in %s: %w", root, err)
+	}
+	if err := WriteProfile(root, p); err != nil {
+		return setup, fmt.Errorf("init --factory: %w", err)
+	}
+	setup.add("profile", "written", ".flywheel/toolroom/profile.json")
+
+	if err := WriteBaseline(dir, baseline); err != nil {
+		return setup, fmt.Errorf("init --factory: %w", err)
+	}
+	setup.add("baseline", "written", fmt.Sprintf("%d units, plan->land p50 %s, %d deliveries", baseline.Units, ClockDuration(baseline.PlanToLandP50), baseline.Deliveries))
+
 	setup.Next = []string{
+		"review and complete .claude/agents/*-agent.md and .claude/skills/*-context/",
 		`flywheel goal add "<title>" --id <id>`,
 		"flywheel log --task <id> --kind transferred --to intake",
 		"cp .flywheel/templates/build.txt .flywheel/briefs/<task>.txt, fill it in and flywheel lint it (a test unit starts from test.txt)",

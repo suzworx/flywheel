@@ -88,6 +88,9 @@ func runDoctor(args []string) {
 	if w := flywheel.DoctorLedgerWarning(o.dir); w != "" {
 		fmt.Fprintf(os.Stderr, "flywheel doctor: warning: %s\n", w)
 	}
+	for _, w := range flywheel.DoctorToolroomWarnings(o.dir) {
+		fmt.Fprintf(os.Stderr, "flywheel doctor: warning: %s\n", w)
+	}
 	line, w := flywheel.DoctorIntegrationBranch(o.dir)
 	fmt.Fprintf(os.Stderr, "flywheel doctor: %s\n", line)
 	if w != "" {

@@ -143,3 +143,18 @@ func TestBrowserLive(t *testing.T) {
 		t.Errorf("ledger has %d browser events, want 2", n)
 	}
 }
+
+// TestBrowserLentRefusesOpenAndEval checks that a lent tab, the user's own page,
+// refuses open and eval before anything else, with exit 2.
+func TestBrowserLentRefusesOpenAndEval(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"--lent", "eval", "x", "--task", "t"},
+		{"--lent", "open", "https://example.com/", "--task", "t"},
+	} {
+		var out, errb bytes.Buffer
+		if rc := browserMain(args, &out, &errb); rc != 2 || !strings.Contains(errb.String(), "open and eval are not available on a lent tab") {
+			t.Errorf("browserMain(%v) = %d, stderr %q; want 2 refusing the lent tab", args, rc, errb.String())
+		}
+	}
+}
