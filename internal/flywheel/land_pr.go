@@ -40,7 +40,8 @@ type PRCheck struct {
 }
 
 // PRUnitOutcome is what LandPR did with one unit: "landed", "skipped"
-// (already landed on the merge commit), "refused" or "error".
+// (already landed on the merge commit, or on an earlier commit whose trailer
+// the PR's branch still carries, epic #960), "refused" or "error".
 type PRUnitOutcome struct {
 	Task    string
 	Outcome string
@@ -215,7 +216,9 @@ func LandPR(dir string, n int, session, note string) (PRLandResult, error) {
 }
 
 // landPRUnit attests, inspects and lands one unit of a PR on its merge
-// commit; any step's error stops that unit only.
+// commit; any step's error stops that unit only, and a unit that already
+// landed on an earlier commit is skipped, since the PR's branch may still
+// carry that unit's trailer (epic #960).
 func landPRUnit(dir string, events []Event, task, sha, url, session, inspectNote, note string, units []string) PRUnitOutcome {
 	if !hasPlanned(events, task) {
 		return PRUnitOutcome{Task: task, Outcome: "refused", Detail: "unknown task: no planned event in the log"}
@@ -223,7 +226,7 @@ func landPRUnit(dir string, events []Event, task, sha, url, session, inspectNote
 	if landed, _, _ := landedCommit(events, task); landed == sha {
 		return PRUnitOutcome{Task: task, Outcome: "skipped", Detail: "already landed " + short7(sha)}
 	} else if landed != "" {
-		return PRUnitOutcome{Task: task, Outcome: "refused", Detail: fmt.Sprintf("already landed on %s, not the merge commit %s", short7(landed), short7(sha))}
+		return PRUnitOutcome{Task: task, Outcome: "skipped", Detail: fmt.Sprintf("already landed %s before this PR (its trailer comes from an earlier commit)", short7(landed))}
 	}
 	fail := func(err error) PRUnitOutcome {
 		if errors.Is(err, ErrAlreadyLanded) {
