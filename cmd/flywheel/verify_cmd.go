@@ -98,9 +98,14 @@ func runVerify(args []string) {
 		}
 		os.Exit(8)
 	}
-	// --log alone checks only the chain: no task list is required.
+	// A bare call checks the units landed or inspected since the latest release
+	// tag; --log alone checks only the chain, so it names no task list.
+	// (the pre-push hook runs `verify --dir D --log`: still the chain only).
+	if len(tasks) == 0 && !o.all && !o.log {
+		tasks = recentUnits(o.dir)
+	}
 	res := flywheel.VerifyResult{Passed: true}
-	if len(tasks) > 0 || o.all || !o.log {
+	if len(tasks) > 0 || o.all {
 		var err error
 		res, err = flywheel.VerifyTasks(o.dir, flywheel.VerifyOptions{Dir: o.dir, Tasks: tasks, All: o.all, Workdir: o.workdir, Shipped: o.shipped})
 		if err != nil {
@@ -163,4 +168,23 @@ func runVerify(args []string) {
 		fmt.Printf("%s %s %s: %s\n", status, item.Task, item.Rule, item.Reason)
 	}
 	os.Exit(verifyExit(res.Items))
+}
+
+// recentUnits is the default task set of a bare `flywheel verify`: the units
+// with a landed or inspected event since the latest release tag (every unit
+// when there is none). It prints the one stderr line that says what was checked.
+func recentUnits(dir string) []string {
+	events, err := flywheel.ReadEvents(dir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "flywheel verify: %v\n", err)
+		os.Exit(1)
+	}
+	tag, at, ok := flywheel.LastReleaseTag(dir)
+	units := flywheel.RecentTasks(events, at)
+	if ok {
+		fmt.Fprintf(os.Stderr, "verify: %d units landed or inspected since %s (%s); name units or pass --all for every unit\n", len(units), tag, at.Format("2006-01-02"))
+	} else {
+		fmt.Fprintf(os.Stderr, "verify: %d units landed or inspected (no release tag); name units or pass --all for every unit\n", len(units))
+	}
+	return units
 }
