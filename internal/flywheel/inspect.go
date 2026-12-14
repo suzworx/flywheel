@@ -93,6 +93,9 @@ func InspectTask(dir, task string, o InspectOptions) error {
 		return fmt.Errorf("inspect %s: --exception applies only to a lead-built unit", task)
 	}
 	var lines int
+	// exception is what the event records: the lead's --exception, or the
+	// brief's declared lead build (lead-declared).
+	exception := o.Exception
 	if lead {
 		base := leadBuiltBase(events, task)
 		if o.Commit != "" {
@@ -156,7 +159,9 @@ func InspectTask(dir, task string, o InspectOptions) error {
 			return r
 		}
 		if lead {
-			if r := leadBuiltRefusal(lines, cfg.LeadBuiltMaxChangedLines(), o.Exception, task); r != nil {
+			if _, declared := declaredLeadBuilt(header); declared && exception == "" {
+				exception = "declared in brief: built-by: " + header.BuiltBy
+			} else if r := leadBuiltRefusal(lines, cfg.LeadBuiltMaxChangedLines(), exception, task); r != nil {
 				return r
 			}
 		}
@@ -187,7 +192,7 @@ func InspectTask(dir, task string, o InspectOptions) error {
 		TS: "", Task: task, Kind: "inspected", Verdict: o.Verdict,
 		Tree: tree, Commit: o.Commit, Session: o.Session, Note: note, Persona: "inspector",
 		Workdir:   workdirField(work, o.Dir),
-		LeadBuilt: lead, ChangedLines: lines, Exception: o.Exception, Group: group,
+		LeadBuilt: lead, ChangedLines: lines, Exception: exception, Group: group,
 	}); err != nil {
 		return err
 	}
