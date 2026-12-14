@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "flywheel bridge",
+  "version": "0.1.0",
+  "description": "Lend a browser tab to flywheel: it acts only on tabs you lend with this button.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvhWmsQ+m5VbWAYOusnzEo2HDTg07XXEHbs5kICkPY6VorzwnN537kxW0r6rVBAvK41QP5p33ThMQIk4nEF7QZL/Hd0HUW3QqG+rXvelV3gtkmPRar4CSbfrCWZatqgK+xA0qwW5GgYaAFfadtGJqsNnP0D2ucPb3masnRP6YD2DEd5kj1dUq0I6Tzfg+JSpUosxTkaEPeKP9lQLBuHNCfGdLcSeRB0xwhLBnGZ+njOjy8+XyPWNzxUfj/ALVueMgE5pzOwVECYL/mRxzG+yhzFe8A9suTjR4sgYvGTDyQmtO70XbcnhafhiQxsG8U173/sC3ZlERZHwZA/v3yX3paQIDAQAB",
+  "permissions": ["nativeMessaging", "activeTab", "scripting", "storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Lend this tab to flywheel"
+  }
+}

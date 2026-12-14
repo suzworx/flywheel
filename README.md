@@ -215,7 +215,9 @@ flowchart LR
   `flywheel wait <task>...` blocks until the named units finish. In the view, `:pulse` and
   `:metrics` chart the [metrics](docs/metrics.md) and drill to the units behind each number
   ([factory view](docs/factory-view.md)); `flywheel fleet status` merges every factory on the
-  machine into one table ([fleet](docs/fleet.md)).
+  machine into one table ([fleet](docs/fleet.md)). `flywheel shell` puts workshops, units, the
+  live log and the browser and desktop bridges in one terminal workspace, down to a phone over SSH
+  ([shell, browser and desktop](docs/shell.md)).
 
 The details (bases, `--notify`, the TREE column, withdrawing a plan) are in
 [docs/features.md](docs/features.md#dispatch-watch-and-wait). The planned screens of the factory
