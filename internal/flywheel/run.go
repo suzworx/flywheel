@@ -481,9 +481,15 @@ func Run(dir string, o RunOptions) (res Result, err error) {
 		}
 		overlap := ownsCollisionWith(dir, events, o.Task, myOwns)
 		if !o.AllowOverlap && overlap != nil {
+			// The holder's worktree tells a lead with several checkouts where
+			// it is being built; no recorded Workdir keeps the status-only text.
+			where := ""
+			if w := recordedWorkdir(events, overlap.task); w != "" {
+				where = ", in worktree " + w
+			}
 			return dispatchCheck{}, &RuleRefusal{
 				Rule: "owns",
-				Fix:  fmt.Sprintf("owns collision with %s (%s): %s; wait for it to land, narrow this brief's owns:, or pass --allow-overlap", overlap.task, overlap.status, strings.Join(overlap.paths, ", ")),
+				Fix:  fmt.Sprintf("owns collision with %s (%s%s): %s; wait for it to land, order this unit after it with `needs: %s` in this brief's header, narrow this brief's owns:, or pass --allow-overlap", overlap.task, overlap.status, where, strings.Join(overlap.paths, ", "), overlap.task),
 			}
 		}
 

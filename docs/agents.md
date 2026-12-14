@@ -126,7 +126,7 @@ prints any command's flags; commands accept the task id before or after flags.
    ```
 
    Records `dispatched`, `started` and `finished`. Refuses (exit 6) an owns collision with an
-   in-flight unit. Exit 3, 4 or 7 is the run's outcome, not a verdict. `--worktree` runs the worker
+   in-flight unit, naming that unit and its worktree and suggesting `needs: <unit>` to order yours after it. Exit 3, 4 or 7 is the run's outcome, not a verdict. `--worktree` runs the worker
    in `.flywheel/worktrees/<id>` on branch `fw/<id>`.
 5. Measure it yourself:
 
