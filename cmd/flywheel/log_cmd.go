@@ -598,21 +598,32 @@ func replanWarning(dir, task string) string {
 }
 
 // branchWarning returns the warning for a planned event on a task whose
-// branch fw/<task> already exists in the repository (issue #479), naming the
-// worktree that has it checked out, or "". This root's own task worktree is
-// not another root: replanWarning covers a re-plan here.
+// branch fw/<task> already exists in the repository with commits the
+// integration branch lacks, or "" (issue #479). A branch checked out in any
+// worktree is never warned about: the lead creates the unit's worktree before
+// it plans, so its own sibling for this unit, like any other worktree, is not
+// another root. A branch at the integration branch's commit holds no work to
+// own. When the integration branch is unknown or the count fails, the warning
+// stays: unknown is not safe. replanWarning covers a re-plan here.
 func branchWarning(dir, task string) string {
 	exists, wt := flywheel.TaskBranch(dir, task)
-	if !exists {
+	if !exists || wt != "" {
 		return ""
 	}
-	if wt != "" {
-		if a, err := os.Stat(wt); err == nil {
-			if b, err := os.Stat(filepath.Join(dir, ".flywheel", "worktrees", task)); err == nil && os.SameFile(a, b) {
-				return ""
+	integration, _ := flywheel.IntegrationBranch(dir)
+	n := -1
+	if integration != "" {
+		if out, err := exec.Command("git", "-C", dir, "rev-list", "--count", integration+"..refs/heads/fw/"+task).Output(); err == nil {
+			if v, perr := strconv.Atoi(strings.TrimSpace(string(out))); perr == nil {
+				n = v
 			}
 		}
-		return fmt.Sprintf("warning: branch fw/%s already exists (checked out in %s); another root may own this id (--replan silences this)", task, wt)
+	}
+	switch {
+	case n == 0:
+		return ""
+	case n > 0:
+		return fmt.Sprintf("warning: branch fw/%s already exists with %d commit(s) not on %s and no worktree holds it; another root may own this id (--replan silences this)", task, n, integration)
 	}
 	return fmt.Sprintf("warning: branch fw/%s already exists; another root may own this id (--replan silences this)", task)
 }
