@@ -18,7 +18,10 @@ to add a line. `flywheel state` derives `.flywheel/state.json` and the status bl
 `flywheel.md` from the log alone (`Derive`): the log is the one source of truth, everything else is
 a read-only projection of it. A command whose `--dir` is inside a unit's worktree
 (`<root>/.flywheel/worktrees/<task>`, made by `flywheel run --worktree`) uses the main checkout's
-ledger at `<root>`, never the worktree's stale copy (issue #395).
+ledger at `<root>`, never the worktree's stale copy (issue #395). So does a sibling worktree on
+branch `fw/<task>` made outside `.flywheel/` (`git worktree add -b fw/<task> ../fw-<task>`) when
+the main checkout's ledger planned that task; a sibling whose task the main ledger never planned
+stays its own root, since another flywheel root may own it (issue #479).
 
 Every skill in `skills/` that drives this loop cites `protocol v1` and links back here;
 `cmd/flywheel/docs_test.go` fails the build the moment a skill stops citing it, or this file's

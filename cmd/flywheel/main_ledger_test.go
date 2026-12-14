@@ -14,10 +14,18 @@ import (
 // worktree: the package's flag tests pass relative dirs ("X", ".") that must
 // not depend on where go test runs (F10, epic #960). A dir inside that
 // worktree then resolves to itself; every other dir keeps the real lookup.
-// Outside a task worktree ledgerRoot is untouched.
+// Outside a task worktree ledgerRoot is untouched. The worktree top is the
+// process's own git top level, so a sibling worktree (git worktree add -b
+// fw/<T> ../fw-<T>) is narrowed too; the .flywheel/worktrees path is the
+// fallback when git cannot say.
 func TestMain(m *testing.M) {
 	if root, task, err := flywheel.LedgerRoot("."); err == nil && task != "" {
 		top := filepath.Join(root, ".flywheel", "worktrees", task)
+		if out, err := exec.Command("git", "-C", ".", "rev-parse", "--show-toplevel").Output(); err == nil {
+			if abs, err := filepath.Abs(strings.TrimSpace(string(out))); err == nil {
+				top = filepath.Clean(abs)
+			}
+		}
 		orig := ledgerRoot
 		ledgerRoot = func(dir string) (string, string, error) {
 			abs, err := filepath.Abs(dir)

@@ -54,6 +54,7 @@ func runShell(args []string) {
 		usage(os.Stderr)
 		os.Exit(2)
 	}
+	resolveLedgerDir(fs, os.Stderr) // a task or sibling worktree uses the main ledger (#395)
 	if fs.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "flywheel shell: unexpected argument %q\n", fs.Arg(0))
 		usage(os.Stderr)
