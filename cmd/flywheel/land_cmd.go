@@ -131,6 +131,10 @@ func runLand(args []string) {
 			}
 			os.Exit(1)
 		}
+		if result.Reused {
+			fmt.Printf("%s landed %s onto %s (gates reused: tree unchanged since inspection)\n", task, result.Commit, result.Onto)
+			return
+		}
 		fmt.Printf("%s landed %s onto %s\n", task, result.Commit, result.Onto)
 		return
 	}

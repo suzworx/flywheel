@@ -25,6 +25,9 @@ type LandMergeResult struct {
 	Rebased  bool     // false when the branch already contained Onto
 	Conflict []string // conflicted paths when the rebase stopped (then Commit is "")
 	Delta    string   // the correction brief written for a conflict, relative to Dir
+	// Reused is true when the gates were not re-run because the tree equals
+	// the tree the task's latest passing inspection measured.
+	Reused bool
 }
 
 // LandMerge lands a passed unit that ran in its own worktree (issue #45),
@@ -48,8 +51,10 @@ type LandMergeResult struct {
 //     a rebase that went through is recorded as a rebased event at onto's
 //     commit, so the re-validation's owns check measures only the unit's own
 //     commits (F8, epic #960);
-//  5. ValidateTask on the rebased worktree re-runs the gates; !OK() → Rule
-//     "land" (the branch stays rebased; fix and land again);
+//  5. when the rebased worktree's tree equals the tree of the task's latest
+//     passing inspection, the gates are not re-run (Reused, epic #960);
+//     otherwise ValidateTask on the rebased worktree re-runs the gates; !OK()
+//     → Rule "land" (the branch stays rebased; fix and land again);
 //  6. every landing rule (T5, T7, T9 — AllowUntriaged as land
 //     --allow-untriaged —, already landed) is checked under the ledger
 //     locks, and only then, inside the same critical section, git -C <Dir>
@@ -156,23 +161,44 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 		}
 	}
 
-	validation, err := ValidateTask(o.Dir, task, ValidateOptions{Dir: o.Dir, Workdir: workdir})
-	if err != nil {
-		return result, fmt.Errorf("validate %s rebased onto %s: %w", task, onto, err)
+	// The gates already ran on the tree the lead inspected: when the rebased
+	// or merged tree is that tree, they are not re-run (epic #960). A
+	// treeHash error or a mismatch validates as before.
+	note := o.Note
+	if tree, err := treeHash(workdir); err == nil {
+		if inspected := inspectedPassTree(events, task); inspected != "" && inspected == tree {
+			result.Reused = true
+			short := tree
+			if len(short) > 12 {
+				short = short[:12]
+			}
+			suffix := fmt.Sprintf("gates reused: tree %s equals the inspected tree", short)
+			if note == "" {
+				note = suffix
+			} else {
+				note += "; " + suffix
+			}
+		}
 	}
-	// A merge flywheel made (landConflict) or its rebase is re-validated
-	// here, so a conflict marker left in the merged tree refuses the landing
-	// before the branch moves (issue #698).
-	if len(validation.Markers) > 0 {
-		return result, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("the tree rebased or merged onto %s in %s holds git conflict markers at %s: remove the markers, re-validate (flywheel validate %s), inspect, then land again", onto, workdir, strings.Join(validation.Markers, ", "), task)}
-	}
-	// So do lines the merged integration commits added that the tree dropped
-	// (issue #770).
-	if len(validation.Dropped) > 0 {
-		return result, &RuleRefusal{Rule: "land", Fix: droppedFix(fmt.Sprintf("the tree rebased or merged onto %s in %s dropped lines the merged integration commits added (%s)", onto, workdir, strings.Join(validation.Dropped, ", ")), dispatchBase(events, task, ""), task)}
-	}
-	if !validation.OK() {
-		return result, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("gates fail after rebase onto %s (the branch in %s stays rebased): flywheel explain %s", onto, workdir, task)}
+	if !result.Reused {
+		validation, err := ValidateTask(o.Dir, task, ValidateOptions{Dir: o.Dir, Workdir: workdir})
+		if err != nil {
+			return result, fmt.Errorf("validate %s rebased onto %s: %w", task, onto, err)
+		}
+		// A merge flywheel made (landConflict) or its rebase is re-validated
+		// here, so a conflict marker left in the merged tree refuses the landing
+		// before the branch moves (issue #698).
+		if len(validation.Markers) > 0 {
+			return result, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("the tree rebased or merged onto %s in %s holds git conflict markers at %s: remove the markers, re-validate (flywheel validate %s), inspect, then land again", onto, workdir, strings.Join(validation.Markers, ", "), task)}
+		}
+		// So do lines the merged integration commits added that the tree dropped
+		// (issue #770).
+		if len(validation.Dropped) > 0 {
+			return result, &RuleRefusal{Rule: "land", Fix: droppedFix(fmt.Sprintf("the tree rebased or merged onto %s in %s dropped lines the merged integration commits added (%s)", onto, workdir, strings.Join(validation.Dropped, ", ")), dispatchBase(events, task, ""), task)}
+		}
+		if !validation.OK() {
+			return result, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("gates fail after rebase onto %s (the branch in %s stays rebased): flywheel explain %s", onto, workdir, task)}
+		}
 	}
 
 	// Every landing rule (T5, T7, T9, already landed) is checked under the
@@ -192,7 +218,7 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 		}
 		return headCommit(o.Dir), undo, nil
 	}
-	if err := landTask(o.Dir, task, "", o.Note, false, "", "", "", o.AllowUntriaged, advance); err != nil {
+	if err := landTask(o.Dir, task, "", note, false, "", "", "", o.AllowUntriaged, advance); err != nil {
 		return result, err
 	}
 	result.Commit = headCommit(o.Dir)
@@ -209,6 +235,18 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 		return result, fmt.Errorf("landed %s, cleanup failed: %s", result.Commit, strings.Join(errs, "; "))
 	}
 	return result, nil
+}
+
+// inspectedPassTree is the tree of the task's latest passing inspection, or
+// "" when it has none (the tree the gates were last run on and passed).
+func inspectedPassTree(events []Event, task string) string {
+	tree := ""
+	for _, e := range events {
+		if e.Task == task && e.Kind == "inspected" && e.Verdict == "pass" {
+			tree = e.Tree
+		}
+	}
+	return tree
 }
 
 // landConflict handles a rebase that stopped on conflicts (already
