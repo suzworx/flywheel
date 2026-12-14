@@ -994,7 +994,9 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 ### `rebased`
 - Written by: the CLI only: `flywheel rebase <task> [--onto REF]` (issue #414), `flywheel land <task> --merge` after its rebase onto the integration branch went through (note `was <old base>, onto <onto> (land --merge)`, so the re-validation's owns check measures only the unit's own commits, F8 of epic #960), or `flywheel log --kind rebased` for a hand rebase (below). The rebase command writes it after
   `git rebase --onto <onto> <base> fw/<task>` succeeded in the unit's task worktree
-  (`.flywheel/worktrees/<task>`; anywhere else the command refuses). `onto` defaults to the
+  (`.flywheel/worktrees/<task>`, else the sibling worktree `git worktree list` reports on
+  `fw/<task>`, as `git worktree add -b fw/<task> ../fw-<task>` makes; with neither the command
+  refuses). `onto` defaults to the
   integration branch (below); a configured one that does not resolve is an error naming
   `integration.branch`. On a conflict the rebase is aborted, the branch is left as it was, the conflicting paths
   are listed (exit 1) and nothing is recorded. A rebase done by hand is recorded with
