@@ -405,37 +405,72 @@ func allReadings(events []Event, header BriefHeader, task, tree string, after ti
 	return hasCleanOwnsChecked(events, task, tree, after)
 }
 
+// rebaseHint names the rebase that explains a T3 refusal on tree: when the
+// task's latest rebased event is at or after its latest validated event and that
+// validation ran on another tree, the readings are stale only because the rebase
+// moved the tree. It returns the Fix prefix, or "" when no rebase explains it.
+func rebaseHint(events []Event, task, tree string) string {
+	var validated, rebased Event
+	var vt, rt time.Time
+	haveV, haveR := false, false
+	for _, e := range events {
+		if e.Task != task {
+			continue
+		}
+		t, ok := parseTS(e.TS)
+		if !ok {
+			continue
+		}
+		switch {
+		case e.Kind == "validated" && (!haveV || !t.Before(vt)):
+			validated, vt, haveV = e, t, true
+		case e.Kind == "rebased" && (!haveR || !t.Before(rt)):
+			rebased, rt, haveR = e, t, true
+		}
+	}
+	if !haveV || !haveR || rt.Before(vt) || validated.Tree == tree {
+		return ""
+	}
+	cmd := "flywheel validate " + task
+	if wd := recordedWorkdir(events, task); wd != "" {
+		cmd += " --workdir " + wd
+	}
+	return fmt.Sprintf("the tree changed since the last validation only by a rebase onto %s (rebased at %s): the readings are on the old tree; re-validate: %s; then inspect again. ", short7(rebased.Base), rebased.TS, cmd)
+}
+
 // readingsRefusal is today's T3 refusal for a pass with no complete reading on
 // tree: the first gate, live-gate or owns_checked that is missing. It is
 // returned unchanged when no other tree qualifies for the issue #218
-// relaxation.
+// relaxation, and when no rebase explains the missing readings (rebaseHint
+// prefixes the Fix).
 func readingsRefusal(events []Event, header BriefHeader, task, tree string, after time.Time) RuleRefusal {
 	if r, found := markersRefusal(events, task, tree, after); found {
 		return r
 	}
+	hint := rebaseHint(events, task, tree)
 	if r, found := outsideRefusal(events, task, tree, after); found {
 		return r
 	}
 	for i := range header.Gates {
 		idx := fmt.Sprintf("%d", i+1)
 		if !hasPassingValidated(events, task, idx, tree, after) {
-			return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no passing supervisor validated reading for gate %s on tree %s after the latest finished event; run: flywheel validate %s", idx, tree, task)}
+			return RuleRefusal{Rule: "T3", Fix: hint + fmt.Sprintf("no passing supervisor validated reading for gate %s on tree %s after the latest finished event; run: flywheel validate %s", idx, tree, task)}
 		}
 	}
 	for i := range header.LiveGates {
 		n := i + 1
 		idx := fmt.Sprintf("live%d", n)
 		if !hasPassingValidated(events, task, idx, tree, after) {
-			return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no passing supervisor validated reading for live-gate %d on tree %s after the latest finished event; run: flywheel validate %s --live", n, tree, task)}
+			return RuleRefusal{Rule: "T3", Fix: hint + fmt.Sprintf("no passing supervisor validated reading for live-gate %d on tree %s after the latest finished event; run: flywheel validate %s --live", n, tree, task)}
 		}
 	}
 	for i, obs := range header.Observes {
 		n := i + 1
 		if !hasPassingObservation(events, task, n, tree, after) {
-			return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no passing observation for observe %d (%q) on tree %s after the latest finished event; look, then run: flywheel observe %s --check %d --result pass --evidence <photo or reference> --session <lead>", n, obs, tree, task, n)}
+			return RuleRefusal{Rule: "T3", Fix: hint + fmt.Sprintf("no passing observation for observe %d (%q) on tree %s after the latest finished event; look, then run: flywheel observe %s --check %d --result pass --evidence <photo or reference> --session <lead>", n, obs, tree, task, n)}
 		}
 	}
-	return RuleRefusal{Rule: "T3", Fix: fmt.Sprintf("no clean owns_checked for tree %s after the latest finished event; run: flywheel validate %s", tree, task)}
+	return RuleRefusal{Rule: "T3", Fix: hint + fmt.Sprintf("no clean owns_checked for tree %s after the latest finished event; run: flywheel validate %s", tree, task)}
 }
 
 // outsideRefusal is the T3 refusal for a pass whose latest owns_checked on
