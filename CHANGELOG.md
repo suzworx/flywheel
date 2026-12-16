@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.88.0](https://github.com/suzworx/flywheel/compare/v0.87.0...v0.88.0) (2026-12-16)
+
+
+### Features
+
+* plan and dispatch warn when another in-flight unit looks like the same work ([#1030](https://github.com/suzworx/flywheel/issues/1030)) ([468f4bc](https://github.com/suzworx/flywheel/commit/468f4bc8b6f43c8e84e7e236ba78a48692f1a77b))
+
+
+### Bug Fixes
+
+* land --merge exits 0 when only the worktree cleanup fails ([#1032](https://github.com/suzworx/flywheel/issues/1032)) ([9325bc2](https://github.com/suzworx/flywheel/commit/9325bc256195c5612ec6134ab771202ae685d321))
+* log --kind planned warns about an existing fw/&lt;id&gt; only when it holds foreign work ([#1029](https://github.com/suzworx/flywheel/issues/1029)) ([8a23143](https://github.com/suzworx/flywheel/commit/8a23143c4e2a36a1e35d0014abfade4ff06cb8a9))
+
 ## [0.87.0](https://github.com/suzworx/flywheel/compare/v0.86.0...v0.87.0) (2026-12-14)
 
 
