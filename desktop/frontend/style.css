@@ -571,3 +571,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .jump { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-input); background: var(--surface); color: var(--text); font: var(--t13); font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); z-index: 3; }
 .jump:hover { border-color: var(--accent); }
 .jump[hidden] { display: none; }
+
+.itemerr { flex-wrap: wrap; }
+.itemerr details { flex-basis: 100%; }
+.itemerr summary { cursor: pointer; color: var(--muted); font: var(--t12); }

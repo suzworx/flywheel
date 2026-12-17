@@ -262,16 +262,38 @@
   let project = /[?&]noproject/.test(q) ? { dir: "", name: "", branch: "", hasLedger: false }
     : /[?&]noledger/.test(q) ? { dir: "~/code/demo-app", ...PROJECTS["~/code/demo-app"] } : { dir: "~/code/flywheel", ...PROJECTS["~/code/flywheel"] };
   const projectInfo = () => ({ ...project, recent: Object.keys(PROJECTS) });
+  // ?repro (preview only): real Unit()/Turns() dumps in repro/unit.json and repro/turns-<attempt>.json, served for that unit
+  const REPRO = { unit: null, turns: {}, live: /[?&]live/.test(location.search), livePolls: 0, liveStart: 0 };
+  // &live: the unit starts at its previous attempt; dispatching (or 8 s) adds the last attempt's ledger rows step by step
+  function reproUnit() {
+    const u = REPRO.unit; if (!REPRO.live) return u;
+    const last = u.attempts.slice(-1)[0]; const cut = u.timeline.findIndex((e) => e.kind === "dispatched" && e.attempt === last);
+    if (!REPRO.liveStart) return { ...u, attempts: u.attempts.slice(0, -1), status: "rework", timeline: u.timeline.slice(0, cut) };
+    const rows = Math.min(u.timeline.length, cut + 1 + Math.floor((Date.now() - REPRO.liveStart) / 3000));
+    const done = rows >= u.timeline.length;
+    return { ...u, status: done ? u.status : "building", timeline: u.timeline.slice(0, rows) };
+  }
+  if (/[?&]repro/.test(location.search)) {
+    REPRO.ready = fetch("repro/unit.json").then((r) => (r.ok ? r.json() : null)).then(async (u) => {
+      if (!u) return;
+      for (const a of u.attempts || []) { const r = await fetch("repro/turns-" + a + ".json"); if (r.ok) REPRO.turns[a] = await r.json(); }
+      REPRO.unit = u;
+    }).catch(() => {});
+  }
   window.FLYWHEEL_MOCK = {
-    Units: () => delay(units.map(listUnit)),
-    Unit: (id) => { const u = units.find((x) => x.id === id); return u ? delay(explain(u)) : fail("explain " + id + ": no such task"); },
+    Units: () => delay(units.map(listUnit).concat(REPRO.unit ? [((ru) => ({ id: ru.task, title: ru.title, status: ru.status, attempt: ru.attempts.slice(-1)[0], model: "opencode-go/deepseek-v4-pro", worker: "deepseek", owns: ru.owns, cost: ru.cost, updatedAt: iso(60),
+      group: { building: "in-flight", rework: "in-review" }[ru.status] || "needs-you" }))(reproUnit())] : [])),
+    Unit: (id) => {
+      if (REPRO.ready && !REPRO.done) return REPRO.ready.then(() => { REPRO.done = true; return window.FLYWHEEL_MOCK.Unit(id); });
+      if (REPRO.unit && id === REPRO.unit.task) return delay(reproUnit()); const u = units.find((x) => x.id === id); return u ? delay(explain(u)) : fail("explain " + id + ": no such task"); },
     Factory: () => delay({
       dir: ".", repo: "suzworx/flywheel", branch: "main", refreshed: new Date().toISOString(), lines: LINES, staffing: { lead: "claude" },
       units: units.filter((u) => u.ago < 12 * 3600 || !["landed", "rejected", "withdrawn"].includes(u.phase)).map((u) => ({
         task: u.id, stage: statusOf(u), attempt: lastAttempt(u), model: u.model, steps: 20, last_age: u.ago + Math.round((Date.now() - T0) / 1000),
         run_state: u.phase === "building" ? "running" : u.phase === "planned" ? "queued" : u.phase === "failed" ? "failed" : "done",
         station: { planned: "queue", building: "build", finished: "inspect", rework: "measure", failed: "measure", landed: "landed", passed: "land" }[u.phase] || "scrap",
-      })),
+      })).concat(REPRO.unit ? [((ru) => ({ task: ru.task, stage: ru.status, attempt: ru.attempts.slice(-1)[0], session: "ses_repro", model: "opencode-go/deepseek-v4-pro", steps: ru.steps || 0, last_age: 40,
+        run_state: ru.status === "building" ? "running" : "done", station: ru.status === "building" ? "build" : ru.status === "rework" ? "measure" : "inspect" }))(reproUnit())] : []),
       andon: units.filter((u) => u.phase === "failed").map((u) => ({ task: u.id, state: "failed", age: u.ago + Math.round((Date.now() - T0) / 1000) })),
       output: { landed_today: 3, finished: 67, first_pass_rate: 0.66, has_reviews: true, rework: 0.25, tokens: 1668978, cost: 2.07 },
       takt: { elapsed: 682 + Math.round((Date.now() - T0) / 1000), budget: 900 },
@@ -281,6 +303,13 @@
     Cost: () => delay({ tasks: units.map((u) => ({ id: u.id, tokens: { input: 40, output: 9800, reasoning: 14000, cache_read: Math.round(u.cost * 1.2e6) + 360000, cache_write: 48000 }, cost: u.cost })), models: [], total: { cost: 2.07 } }),
     Workers: () => delay(["deepseek", "claude-haiku", "default"]),
     Turns: (id, a, offset) => {
+      if (REPRO.unit && id === REPRO.unit.task) {
+        const pg = REPRO.turns[a] || { turns: [], offset: 0 };
+        if (!REPRO.live || a !== REPRO.unit.attempts.slice(-1)[0]) return delay(offset ? { turns: [], offset: pg.offset } : pg);
+        // &live: the last attempt's turns arrive a few at a time, as a running worker writes them
+        const all = pg.turns; const from = Math.min(offset || 0, all.length); const upto = Math.min(all.length, from + 5);
+        REPRO.livePolls++; return delay({ turns: all.slice(from, upto), offset: upto });
+      }
       const fu = units.find((x) => x.id === id);
       if (fu && fu.phase === "failed" && a === lastAttempt(fu)) return delay({ turns: [], offset: 0 });
       let all = shape(id, a, turnsFor(id, a));
@@ -315,6 +344,11 @@
     },
     Act: (action, id, arg) => {
       const u = units.find((x) => x.id === id);
+      if (REPRO.unit && id === REPRO.unit.task) {
+        if (action === "dispatch" && REPRO.live) { REPRO.liveStart = Date.now(); return result(["flywheel", "run", id, "--worker", arg, "--background"], "started"); }
+        if (action === "diff") return result(["flywheel", "explain", id, "--diff"], "");
+        return result(["flywheel", action, id], action + " " + id + ": ok");
+      }
       if (!u) return fail(action + " " + id + ": no such task");
       if (action === "diff") return result(["flywheel", "explain", id, "--diff"], patchFor(u));
       if (action === "evidence") { const log = gateLog(arg); return log === null ? fail("evidence " + arg + ": not found") : result(["flywheel", "evidence", id, arg], log); }

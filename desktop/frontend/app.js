@@ -340,6 +340,16 @@
     const { res } = gateResults(seg);
     return Object.keys(res).length >= (u.gates || []).length && !checkFailures(u, seg).length;
   }
+  // one item that fails to draw never blanks the rest: it becomes a small row with its raw data
+  function guard(label, raw, fn) {
+    try { return fn(); } catch (e) {
+      console.error("flywheel: could not show " + label, e, raw);
+      let json = ""; try { json = JSON.stringify(raw, null, 2); } catch (x) { json = String(raw); }
+      return h("div", { class: "inline-err itemerr" }, icon("alert", 14), h("span", { class: "grow" }, "Could not show this item (" + label + "): " + errText(e)),
+        h("details", null, h("summary", null, "Raw"), h("pre", { class: "note-raw" }, clip(json, 4000))));
+    }
+  }
+  const guardAll = (label, raw, fn) => { const r = guard(label, raw, fn); return Array.isArray(r) ? r : [r]; };
   // OpenCode ends every step with a finish reason ("tool-calls", "stop", "length"): noise between tool rows
   const reasonOnly = (t) => (t.kind === "step" || t.kind === "finish") && /^(tool[-_ ]?calls|stop|length|end[-_ ]turn|unknown|other)?$/i.test(String(t.text || "").trim());
   function mergedTurns(id, a) {
@@ -371,6 +381,12 @@
     const r = S.route;
     if ((r.view === "unit" || r.view === "draft") && !r.focus) S.pinNext = true;
     if ((r.view === "unit" || r.view === "diff") && r.id !== S.unitId) { S.unitId = r.id; S.unit = null; S.unitErr = ""; S.selFile = r.path || null; loadUnit(); }
+    else if (r.view === "unit" && S.viewing !== r.id) {
+      // opened again from elsewhere: nothing cached may stand in for the ledger
+      for (const k of Object.keys(S.turns)) if (k.startsWith(r.id + "/") && !S.turns[k].busy) delete S.turns[k];
+      loadUnit();
+    }
+    S.viewing = r.view === "unit" || r.view === "diff" ? r.id : null;
     if (r.view === "unit" || r.view === "diff") markSeen(r.id);
     if (r.view === "diff") loadDiff(r.id);
     if (r.focus) S.open.add(r.focus);
@@ -404,7 +420,10 @@
     view.classList.toggle("enter", !keep);
     const cs = keep && !S.pinNext ? convoState() : null;
     const draw = !projectReady() ? drawWelcome : { home: drawHome, line: drawLine, stage: drawStage, history: drawHistory, draft: drawDraft, unit: drawUnit, diff: drawDiff }[r.view] || drawHome;
-    fill(view, draw());
+    try { fill(view, draw()); } catch (e) {
+      console.error("flywheel: could not draw " + r.view, e);
+      fill(view, h("div", { class: "pane" }, h("div", { class: "convo scroller" }, guard(r.view + " view", r, () => { throw e; }))));
+    }
     if (S.pinNext && $("convo")) { S.pinNext = false; restoreConvo({ pinned: true }); } else if (cs) restoreConvo(cs);
     drawInspector();
     document.title = S.project && S.project.dir ? repoName() + " — flywheel" : "flywheel";
@@ -851,9 +870,15 @@
   async function loadUnit() {
     const id = S.unitId; if (!id) return;
     let u;
-    try { u = await call("Unit", id); } catch (e) { if (S.unitId === id) { S.unitErr = errText(e); if (!S.unit) refreshView(); } return; }
+    try { u = await call("Unit", id); } catch (e) {
+      if (S.unitId !== id) return;
+      const was = S.unitErr; S.unitErr = errText(e);
+      console.error("flywheel: Unit(" + id + ")", e);
+      if (!S.unit || was !== S.unitErr) refreshView(); // a stale page says so instead of looking current
+      return;
+    }
     if (!u || S.unitId !== id) return;
-    const changed = unitSig(u) !== unitSig(S.unit);
+    const changed = unitSig(u) !== unitSig(S.unit) || !!S.unitErr;
     S.unit = u; S.unitErr = "";
     const a = selAttempt(); if (a) loadTurns(id, a);
     if (changed && /unit|diff/.test(S.route.view)) refreshView();
@@ -881,7 +906,7 @@
     if (ae && /TEXTAREA|INPUT/.test(ae.tagName) && convo.contains(ae)) return;
     const st = convoState();
     const k = ae && ae.dataset ? ae.dataset.key : null;
-    fill(convo, h("div", { class: "col" }, unitItems()));
+    fill(convo, h("div", { class: "col" }, guardAll("conversation", { unit: S.route.id }, () => unitItems())));
     restoreConvo(st);
     if (k) { const e = convo.querySelector(`[data-key="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
   }
@@ -917,7 +942,7 @@
     const comp = composer({ label: "Message the lead", placeholder: "Reply to the lead about " + title + "…", plus: true, hint: "The lead answers; nothing lands without your OK.",
       getWorker: () => workerFor(id), setWorker: (w) => (S.unitWorker[id] = w),
       value: local(id).ui.composer || "", onInput: (v) => (local(id).ui.composer = v), onSend: (t) => ask(local(id), t, "About unit " + id + ": ") });
-    return h("div", { class: "pane" }, crumbs(unitCrumbs(r, r.focusLabel ? [[r.focusLabel, null]] : [])), head, stepper(id, u, lu), convoBox(h("div", { class: "col" }, unitItems())), h("div", { class: "composer-wrap" }, comp.box));
+    return h("div", { class: "pane" }, crumbs(unitCrumbs(r, r.focusLabel ? [[r.focusLabel, null]] : [])), head, stepper(id, u, lu), convoBox(h("div", { class: "col" }, guardAll("conversation", { unit: id }, () => unitItems()))), h("div", { class: "composer-wrap" }, comp.box));
   }
   function stepper(id, u, lu) {
     const st = stationOf(id);
@@ -953,6 +978,8 @@
     }
     const ro = READONLY.has(lu.status || u.status);
     const segs = segments(u); const plan = segs[0];
+    if (S.unitErr) items.push(h("div", { class: "inline-err" }, icon("alert", 14), h("span", { class: "grow" }, "This page may be out of date: could not read " + id + " again: " + S.unitErr),
+      h("button", { class: "linkbtn", type: "button", onclick: () => loadUnit() }, "Try again")));
     const probes = plan.events.filter((e) => e.kind === "gate_probed");
     if (!L.origin) items.push(h("div", { class: "msg" }, h("div", { class: "avatar lead", "aria-hidden": "true" }, "L"),
       h("div", { class: "mbody" }, h("div", { class: "who" }, h("b", null, "Lead"), " ", h("span", { class: "t" }, plan.events[0] ? "· " + hhmm(plan.events[0].ts) : "")),
@@ -963,8 +990,8 @@
     items.push(sysLine("plan:" + id, "Planned by " + (u.planner || "lead") + (probes.length ? " · " + plural(probes.length, "check") + " tried on the base tree" + (probes.some((p) => /fail/.test(p.line)) ? ", " + probes.filter((p) => /fail/.test(p.line)).length + " fail there first" : "") : ""), plan.events));
     if (!ro && lu.status === "planned" && !(u.attempts || []).length) items.push(dispatchPanel(id, "Ready to build.", titleOf(u) + " is planned. A worker builds it in its own tree.", false));
     const a = selAttempt();
-    if (a) items.push(...attemptItems(u, lu, segFor(u, a), a === latestAttempt(u) && !ro));
-    if (a === latestAttempt(u)) for (const it of L.items) items.push(it.kind === "ask" ? askItem(it, L) : askItem(it, L));
+    if (a) items.push(...guardAll("attempt " + a, segFor(u, a), () => attemptItems(u, lu, segFor(u, a), a === latestAttempt(u) && !ro)));
+    if (a === latestAttempt(u)) for (const it of L.items) items.push(guard(it.kind || "item", it, () => askItem(it, L)));
     return items;
   }
   function dispatchPanel(id, head, text, bad, note) {
@@ -984,9 +1011,10 @@
     const disp = seg.events.filter((e) => ["dispatched", "started", "worker_plan", "dispatch_refused", "report"].includes(e.kind));
     const dm = disp[0] && String(disp[0].line).match(/to (\S+) (\S+)/);
     out.push(sysLine("disp:" + id + ":" + a, attLabel(a) + " sent to " + (dm ? shortModel(dm[2]) : "a worker") + (disp.some((e) => e.kind === "started") ? " · session started" : ""), disp, { crumb: attLabel(a) }));
-    if (!fail) out.push(workerMessage(u, lu, seg, fin, live0));
-    if (fin) {
+    if (!fail) out.push(guard("worker turns " + a, { attempt: a }, () => workerMessage(u, lu, seg, fin, live0)));
+    if (fin) out.push(guard("finish " + a, fin.e, () => {
       const raw = seg.events.filter((e) => e.kind === "finished");
+      const out = [];
       const finTurn = mergedTurns(id, a).filter((t) => t.kind === "finish" && !reasonOnly(t)).slice(-1);
       if (fail) out.push(h("div", { class: "panel verdict bad" }, h("div", null, h("b", null, failureTitle(fail) + ".")),
         h("pre", { class: "note-raw" }, fin.note || fin.e.line),
@@ -997,15 +1025,16 @@
         sysLine("fin:" + id + ":" + a, "Ledger row", raw)));
       else out.push(sysLine("fin:" + id + ":" + a, "Finished · " + [fin.steps ? plural(+fin.steps, "step") : "", fin.cost ? money(fin.cost) : "", fin.wrote !== undefined ? "wrote " + plural(+fin.wrote, "file") : ""].filter(Boolean).join(" · "), raw,
         { icon: "check", tone: fin.rc && +fin.rc !== 0 ? "bad" : "", extra: finTurn.length ? ioPane("Worker's own finish report", finTurn.map((t) => t.text).join("\n")) : null }));
-    }
+      return out[0];
+    }));
     let gatesShown = false;
     for (const e of seg.events) {
-      if ((e.kind === "validated" || e.kind === "owns_checked") && !gatesShown) { out.push(gatesPanel(u, seg)); gatesShown = true; }
-      else if (e.kind === "inspected") out.push(verdictMessage(e));
-      else if (e.kind === "landed") out.push(landedPanel(u, e));
+      if ((e.kind === "validated" || e.kind === "owns_checked") && !gatesShown) { out.push(guard("checks " + a, e, () => gatesPanel(u, seg))); gatesShown = true; }
+      else if (e.kind === "inspected") out.push(guard("verdict", e, () => verdictMessage(e)));
+      else if (e.kind === "landed") out.push(guard("landed", e, () => landedPanel(u, e)));
       else if (e.kind === "withdrawn") out.push(sysLine("wd:" + e.i, "Withdrawn · " + String(e.line).replace(/^withdrawn( by \S+)?:?\s*/, ""), [e], { icon: "x" }));
     }
-    if (actionable && !fail) out.push(...verdictItems(u, lu, seg));
+    if (actionable && !fail) out.push(...guardAll("verdict panel", { attempt: a }, () => verdictItems(u, lu, seg)));
     return out;
   }
   function verdictMessage(e) {
@@ -1040,11 +1069,9 @@
     list.forEach((turn, idx) => { if (turn.kind === "tool") lastIdx = idx; });
     for (let idx = start; idx < list.length; idx++) {
       const turn = list[idx]; const key = "t:" + id + ":" + a + ":" + idx;
-      if (turn.kind === "tool") { if (!tools) { tools = h("div", { class: "tools" }); body.append(tools); } tools.append(toolRow(turn, key, u)); continue; }
+      if (turn.kind === "tool") { if (!tools) { tools = h("div", { class: "tools" }); body.append(tools); } tools.append(guard("tool turn", turn, () => toolRow(turn, key, u))); continue; }
       tools = null;
-      if (turn.kind === "text") body.append(md(turn.text || ""));
-      else if (turn.kind === "thinking") body.append(smallTurn(turn, key, "Thinking", "think"));
-      else body.append(smallTurn(turn, key, turn.text || turn.kind, "step"));
+      body.append(guard(turn.kind + " turn", turn, () => turn.kind === "text" ? md(turn.text || "") : turn.kind === "thinking" ? smallTurn(turn, key, "Thinking", "think") : smallTurn(turn, key, turn.text || turn.kind, "step")));
     }
     if (!list.length) {
       if (!t || !t.loaded) body.append(skeleton(3));
