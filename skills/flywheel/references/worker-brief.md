@@ -269,7 +269,8 @@ only what those cannot know. One task per brief. Each brief must state, in plain
   fails`. Metadata only (never a gate, owns entry or routing input; the first line wins).
   `flywheel explain --json` reports it as `title` and the desktop app shows it; without one the
   title is the brief's first `#`-`###` heading (a leading `TASK:` dropped), else its first prose
-  line that is not a standing opener (`Work only in`, `Read AGENTS.md`, `You are`, `Stay inside`).
+  line that is not a standing opener (`Work only in`, `Read AGENTS.md`, `You are`, `Stay inside`);
+  a leading `<task>:` or `<task> -` is dropped. `flywheel state --json` lists the same title per task.
 - **No long-running or silent commands** — a brief never instructs a worker to run a gate that
   builds an app before crawling, or any command that emits nothing for minutes: the stall
   detector then reads the worker as hung. One unit died twice with `rc=-1 reason=stalled` at 4

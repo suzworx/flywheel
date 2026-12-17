@@ -2,6 +2,7 @@ package flywheel
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -139,8 +140,8 @@ func TestExplainBriefBodyTitle(t *testing.T) {
 		{"capped", long + "\n", long[:120]},
 	}
 	for _, c := range cases {
-		if got := briefBodyTitle([]byte(c.in)); got != c.want {
-			t.Errorf("%s: briefBodyTitle = %q, want %q", c.name, got, c.want)
+		if got := UnitTitle("", []byte(c.in)); got != c.want {
+			t.Errorf("%s: UnitTitle = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
@@ -191,5 +192,60 @@ func TestExplainTitleLintsClean(t *testing.T) {
 	}
 	if !slices.Equal(plain.Problems, titled.Problems) || !slices.Equal(plain.Warnings, titled.Warnings) {
 		t.Errorf("lint with title: %+v; without: %+v; want the same", titled, plain)
+	}
+}
+
+// TestExplainUnitTitleStripsTaskID checks UnitTitle drops a leading
+// "<task>:" or "<task> -" (case-sensitive) and nothing else.
+func TestExplainUnitTitleStripsTaskID(t *testing.T) {
+	t.Parallel()
+	cases := []struct{ task, in, want string }{
+		{"land-warn", "# TASK: land-warn: warn on cleanup\n", "warn on cleanup"},
+		{"land-warn", "# land-warn - warn on cleanup\n", "warn on cleanup"},
+		{"land-warn", "# land-warn : spaced colon\n", "spaced colon"},
+		{"land-warn", "# Land-warn: other case\n", "Land-warn: other case"},
+		{"land", "# landing: a longer word\n", "landing: a longer word"},
+		{"fix", "# fix-foo-bar is hyphenated\n", "fix-foo-bar is hyphenated"},
+		{"T1", "# T1:\n", "T1:"},
+		{"T1", "title: T1: from the header\n", "from the header"},
+	}
+	for _, c := range cases {
+		if got := UnitTitle(c.task, []byte(c.in)); got != c.want {
+			t.Errorf("UnitTitle(%q, %q) = %q, want %q", c.task, c.in, got, c.want)
+		}
+	}
+}
+
+// TestExplainFillTaskTitles checks state --json's titles: the brief's
+// title with the task id dropped, "" for a missing brief, and none in the
+// persisted .flywheel/state.json.
+func TestExplainFillTaskTitles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, dir, ".flywheel/briefs/T1.txt", "owns: a.go\ngate: go build ./...\n\n# TASK: T1: add the widget\n")
+	if err := AppendEvents(dir, []Event{
+		{Task: "T1", Kind: "planned", Brief: ".flywheel/briefs/T1.txt"},
+		{Task: "T2", Kind: "planned", Brief: ".flywheel/briefs/missing.txt"},
+	}); err != nil {
+		t.Fatalf("append: %v", err)
+	}
+	st, err := WriteState(dir)
+	if err != nil {
+		t.Fatalf("WriteState: %v", err)
+	}
+	FillTaskTitles(dir, &st)
+	got := map[string]string{}
+	for _, ts := range st.Tasks {
+		got[ts.ID] = ts.Title
+	}
+	if got["T1"] != "add the widget" || got["T2"] != "" {
+		t.Errorf("titles = %v, want T1 %q and T2 empty", got, "add the widget")
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".flywheel", "state.json"))
+	if err != nil {
+		t.Fatalf("read state.json: %v", err)
+	}
+	if strings.Contains(string(b), `"title"`) {
+		t.Errorf("state.json carries a title:\n%s", b)
 	}
 }

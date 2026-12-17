@@ -43,7 +43,7 @@ func ExplainIn(dir string, events []Event, task string) (Explanation, error) {
 	}
 	if x.Brief != "" {
 		if b, err := os.ReadFile(resolveBriefPath(dir, x.Brief)); err == nil {
-			x.Title = briefBodyTitle(b)
+			x.Title = UnitTitle(task, b)
 			x.BriefText = capUTF8(b, briefTextCap)
 		}
 	}
@@ -155,15 +155,15 @@ func numstatCount(s string) int {
 // body with; a line starting with one is never a brief's title.
 var boilerplateOpeners = []string{"work only in", "read agents.md", "you are", "stay inside"}
 
-// briefBodyTitle is a brief's one-line name for people, capped at titleCap
-// runes: (1) its `title:` header line; else (2) its first Markdown heading
+// briefBodyTitle is a brief's one-line name for people, before UnitTitle
+// strips the task id and caps it: (1) its `title:` header line; else (2) its first Markdown heading
 // (`#` to `###`) outside a code fence, a leading "TASK:" dropped; else (3)
 // its first prose line after the header block (the leading `key: value`
 // lines and their indented continuations) that is not a boilerplate opener;
 // else "".
 func briefBodyTitle(b []byte) string {
 	if h, err := ParseBriefHeaderBytes(b); err == nil && h.Title != "" {
-		return capTitle(h.Title)
+		return strings.TrimSpace(h.Title)
 	}
 	lines := strings.Split(string(b), "\n")
 	for i := range lines {
@@ -180,7 +180,7 @@ func briefBodyTitle(b []byte) string {
 			continue
 		}
 		if h, ok := markdownHeading(t); ok {
-			return capTitle(h)
+			return strings.TrimSpace(h)
 		}
 	}
 	inHeader, inFence := true, false
@@ -200,9 +200,47 @@ func briefBodyTitle(b []byte) string {
 		if strings.HasPrefix(t, "#") || isBoilerplate(t) {
 			continue
 		}
-		return capTitle(t)
+		return strings.TrimSpace(t)
 	}
 	return ""
+}
+
+// UnitTitle is task's title from its brief's bytes b: briefBodyTitle with a
+// leading "<task>:" or "<task> -" (the id matched case-sensitively) dropped,
+// capped at titleCap runes. flywheel explain and flywheel state --json share
+// it, so both name a unit the same way.
+func UnitTitle(task string, b []byte) string {
+	t := briefBodyTitle(b)
+	if task != "" {
+		if rest, ok := strings.CutPrefix(t, task); ok {
+			r := strings.TrimLeft(rest, " ")
+			var stripped string
+			switch {
+			case strings.HasPrefix(rest, ":"):
+				stripped = rest[1:]
+			case r != rest && (strings.HasPrefix(r, ":") || strings.HasPrefix(r, "-")):
+				stripped = r[1:]
+			}
+			if s := strings.TrimSpace(stripped); s != "" {
+				t = s
+			}
+		}
+	}
+	return capTitle(t)
+}
+
+// FillTaskTitles sets each task's Title from its brief (UnitTitle), one file
+// read per task and no git; a missing or unreadable brief leaves "".
+func FillTaskTitles(dir string, st *State) {
+	for i := range st.Tasks {
+		ts := &st.Tasks[i]
+		if ts.Brief == "" {
+			continue
+		}
+		if b, err := os.ReadFile(resolveBriefPath(dir, ts.Brief)); err == nil {
+			ts.Title = UnitTitle(ts.ID, b)
+		}
+	}
 }
 
 // markdownHeading returns a `#`, `##` or `###` heading's text with a leading

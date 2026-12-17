@@ -264,7 +264,7 @@ All state is derived from the event log. Read it with the CLI:
 | `flywheel explain <id>` | one task's whole story from the ledger; `--json` adds the brief's title and text and the changed files, `--diff` the patch, `--evidence PATH` one recorded gate log | yes |
 | `flywheel status` | the factory's deterministic summary | yes |
 | `flywheel next` | the reconciler's next actions | yes |
-| `flywheel state` | the derived state | yes |
+| `flywheel state` | the derived state; `--json` adds each task's brief title | yes |
 
 Start every session with `flywheel recover` (or `flywheel context`), then act on what it reports.
 `flywheel factory` is a live dashboard for people; agents use the commands above with `--json`.
