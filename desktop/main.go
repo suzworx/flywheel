@@ -51,7 +51,7 @@ func main() {
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "flywheel · " + filepath.Base(abs),
+		Title:            filepath.Base(abs) + " — flywheel",
 		Width:            1440,
 		Height:           900,
 		MinWidth:         900,

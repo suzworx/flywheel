@@ -395,6 +395,7 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 		{"sendBack", "fix the test", `args=["inspect" "demo" "--verdict" "rework" "--note" "fix the test" "--session" "desktop"]`},
 		{"land", "", `args=["land" "demo" "--merge"]`},
 		{"diff", "", `args=["explain" "demo" "--diff"]`},
+		{"evidence", ".flywheel/evidence/demo/r1/gate-1.log", `args=["explain" "demo" "--evidence" ".flywheel/evidence/demo/r1/gate-1.log"]`},
 	}
 	for _, c := range cases {
 		r, err := a.Act(c.action, "demo", c.arg)

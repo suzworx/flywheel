@@ -23,13 +23,20 @@ const desktopSession = "desktop"
 //   - accept: flywheel inspect <id> --verdict pass --session desktop;
 //   - sendBack: flywheel inspect <id> --verdict rework --note <arg> --session desktop;
 //   - land: flywheel land <id> --merge (from the unit's worktree through the local queue);
-//   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output.
+//   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output;
+//   - evidence: flywheel explain <id> --evidence <arg>, read-only: one gate log in Output.
 func (a *App) Act(action, id, arg string) (Result, error) {
 	if err := checkID("task id", id); err != nil {
 		return Result{}, err
 	}
-	if action == "diff" {
+	switch action {
+	case "diff":
 		return a.do(time.Minute, "explain", id, "--diff")
+	case "evidence":
+		if strings.TrimSpace(arg) == "" {
+			return Result{}, errors.New("evidence needs the gate log path from a validated event")
+		}
+		return a.do(time.Minute, "explain", id, "--evidence", arg)
 	}
 	defer a.invalidate()
 	switch action {
@@ -55,7 +62,7 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 	case "land":
 		return a.do(time.Hour, "land", id, "--merge")
 	}
-	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land or diff)", action)
+	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land, diff or evidence)", action)
 }
 
 // start launches `flywheel <args>` without waiting: a dispatch lives as long as its worker.
