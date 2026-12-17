@@ -1,6 +1,6 @@
 # flywheel
 
-> flywheel is a factory for AI coding work: a Go CLI plus agent skills. A lead plans, writes briefs and judges; disposable workers build one brief each inside its owns: boundary; gauges re-run every gate: line on the exact tree, because a claim is not evidence; and an append-only event log (.flywheel/events.jsonl) in the repository is the single source of truth. Agents read agents.html first.
+> flywheel is a factory for AI coding work, and the harness that runs it: a Go CLI plus agent skills. A lead plans, writes briefs and judges; disposable workers build one brief each inside its owns: boundary; gauges re-run every gate: line on the exact tree, because a claim is not evidence; and an append-only event log (.flywheel/events.jsonl) in the repository is the single source of truth. Agents read agents.html first.
 
 ## Docs
 
@@ -13,6 +13,11 @@
 - [Metrics](metrics.html): the factory's lean metrics from the event log, each defined with its unit.
 - [Desktop](desktop.html): the flywheel harness as a desktop window (Wails v3; Windows, macOS, Linux): install, open a project, the views, drilling in, history; it reads and acts only through the CLI. A clickable preview with sample data: desktop-preview/.
 - [Features](features.html): what flywheel does beyond the core loop: watching, gauges, adapters, limits, recovery, worktrees, review, shipping.
+- [Shell](shell.html): `flywheel shell`, one terminal workspace; the browser and desktop bridges (`flywheel browser`, `flywheel desktop`) that a worker drives with a `tools:` line.
+- [Toolroom](toolroom.html): the Tool room: what a project is built from, and the tooling flywheel detects and installs for it.
+- [Screens](screens.html): the factory's screens, with pictures.
+- [Live demo](demo.html): the factory running in the browser, on sample data.
+- [Review calibration](calibration/README.html): how the review agent is measured against known bugs.
 
 ## Skills
 
@@ -25,9 +30,14 @@
 - [flywheel-foreman](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-foreman/SKILL.md): run a line of workers; retry by policy; pull the andon cord.
 - [flywheel-steward](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-steward/SKILL.md): turn signals and nonconformances into learnings.
 - [flywheel-auditor](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-auditor/SKILL.md): independent audit of first articles and samples.
+- [flywheel-designer](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-designer/SKILL.md): run the Design workshop for an item: a design pack and a prototype the gauge tour can test.
 
 ## Optional
 
 - [Autonomous shipping](design/autonomous-shipping.html): the factory model and rules T1-T10.
 - [Factory as files](design/factory-as-files.html): the factory you own as files, intelligence you run (proposal).
 - [Flywheel at scale](design/flywheel-at-scale.html): native feedback, personas, many workers, offline (proposal).
+- [Workshops](design/workshops.html): the whole value stream inside the factory: the seven workshops of the 15-minute takt.
+- [Design workshop](design/design-workshop.html): the Design workshop and its gauge tour.
+- [Tool room design](design/toolroom.html): a factory that builds its own tools.
+- [Desktop app requirements](design/desktop-app.html): the requirements behind the flywheel desktop app.

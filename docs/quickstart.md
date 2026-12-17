@@ -69,7 +69,9 @@ worker.
 
 ## 1. Scaffold the factory
 
-Run `flywheel init` inside a git repository. It creates `flywheel.md` (the shared status page)
+Run `flywheel init` inside a git repository that has at least one commit. `flywheel validate` and
+`flywheel inspect` read `HEAD`, so in an empty repository they fail with a git error (exit 1); make
+the first commit with `git commit --allow-empty -m init`. `flywheel init` creates `flywheel.md` (the shared status page)
 and the `.flywheel/` state directory:
 
 ```text
@@ -82,12 +84,12 @@ added: .flywheel/.gitattributes
 added: .flywheel/briefs/
 
 factory: <your repo>
-  workers: default (opencode openrouter/deepseek/deepseek-v4-flash-0731, max_parallel 4)
+  workers: default (claude claude-sonnet-5, max_parallel 4)
   limits: per_host none · budget none · tokens none · breaker none · rate none
   audit: first-article gate off
   enforcement: agent hooks missing — flywheel init --hooks · git hooks: missing — flywheel init --git-hooks · CI audit missing — flywheel init --ci
   view: flywheel (the live floor) · flywheel watch · flywheel next
-  agents: none found; worker default uses opencode (openrouter/deepseek/deepseek-v4-flash-0731)
+  agents: claude, opencode, codex, pi found; worker default uses claude (claude-sonnet-5)
 next: flywheel log --task <id> --kind planned --brief <path>
 ```
 
@@ -330,8 +332,8 @@ Exit codes follow one convention across the CLI:
 
 Three refusals a beginner actually hits, and the exact command that fixes each:
 
-**A brief with no `gate:` line.** `flywheel lint` reports it and exits 1, and `flywheel run`
-refuses to dispatch it.
+**A brief with no `gate:` line.** `flywheel lint` reports it and exits 1, and `flywheel validate`
+refuses to measure it.
 
 ```text
 lint: .flywheel/briefs/hello.txt: problem: no gate: line
@@ -384,7 +386,7 @@ unmeasured or out-of-bounds unit pass. Read the message — it names the rule an
   `flywheel-worker`, `flywheel-inspector`, and the rest.
 - [Driving the loop by hand](https://github.com/suzworx/flywheel/blob/main/HUMAN.md) — every step above as a human lead runs it, without
   an agent.
-- [docs/design/](design/) — the factory model and the rules behind it
+- The design notes — the factory model and the rules behind it
   ([autonomous-shipping.md](design/autonomous-shipping.md),
   [flywheel-at-scale.md](design/flywheel-at-scale.md)), and [PROTOCOL.md](PROTOCOL.md) for
   exactly what the code enforces today.

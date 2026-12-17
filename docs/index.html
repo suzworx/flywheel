@@ -102,10 +102,11 @@ h3{font-size:17.5px; letter-spacing:-.018em}
 .loop{display:grid; grid-template-columns:repeat(4,1fr); margin-top:44px; border-top:1px solid var(--line)}
 @media (max-width:860px){ .loop{grid-template-columns:1fr 1fr} }
 @media (max-width:520px){ .loop{grid-template-columns:1fr} }
-.step{padding:26px 24px 30px 0; border-right:1px solid var(--hair)}
+.step{padding:26px 24px 30px; border-right:1px solid var(--hair)}
+.step:first-child{padding-left:0}
 .step:last-child{border-right:0}
 @media (max-width:860px){ .step:nth-child(2n){border-right:0} }
-@media (max-width:520px){ .step{border-right:0; border-bottom:1px solid var(--hair); padding-right:0} .step:last-child{border-bottom:0} }
+@media (max-width:520px){ .step{border-right:0; border-bottom:1px solid var(--hair); padding-left:0; padding-right:0} .step:last-child{border-bottom:0} }
 .step .n{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--accent);
   letter-spacing:.1em; display:block; margin-bottom:14px}
 .step h3{margin-bottom:8px}
@@ -181,8 +182,8 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
 
 <section class="hero"><div class="wrap hero-grid">
   <div>
-    <h1>Rent the agents.<br><span class="dim">Own the factory.</span></h1>
-    <p class="lede">Cheap agents build. Deterministic gauges re-run every claim they make. One expensive lead makes only the calls that need judgement.</p>
+    <h1>Own the factory.<br><span class="dim">Rent the agents and the intelligence.</span></h1>
+    <p class="lede">flywheel is a factory for AI coding work, and the harness that runs it. Cheap agents build. The harness dispatches them, records every step, and re-runs every gate. One expensive lead makes only the calls that need judgement.</p>
     <div class="cta">
       <a class="btn primary" href="quickstart.html">
         Start the quickstart
@@ -199,6 +200,7 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
 <hr class="rule">
 
 <section id="loop"><div class="wrap">
+  <h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">The loop</h2>
   <p class="lead rv">A worker's word is never evidence. The tool re-runs the commands itself, on the exact tree that was produced.</p>
   <div class="loop rv">
     <div class="step"><span class="n">01 LEAD</span><h3>Plan</h3>
@@ -206,7 +208,7 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
     <div class="step"><span class="n">02 WORKER</span><h3>Build</h3>
       <p>A rented agent runs in its own worktree. Every tool call it makes is streamed into an append-only run log.</p></div>
     <div class="step"><span class="n">03 GAUGES</span><h3>Measure</h3>
-      <p>The lead re-runs each gate and checks the owns boundary. A reading is bound to the tree hash it was taken on.</p></div>
+      <p>The harness re-runs each gate and checks the owns boundary. A reading is bound to the tree hash it was taken on.</p></div>
     <div class="step"><span class="n">04 LEAD</span><h3>Land</h3>
       <p>The poka-yoke rules refuse anything unproven. Only then does the work land, against a recorded commit.</p></div>
   </div>
@@ -216,7 +218,7 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
 
 <section><div class="wrap">
   <h2 class="rv">What the gauges actually do</h2>
-  <p class="sub rv">Every gate is re-run by the lead and recorded, with its output kept as evidence. The inspector then refuses a pass that has no reading behind it.</p>
+  <p class="sub rv">Every gate is re-run by the harness and recorded, with its output kept as evidence. Then <code>flywheel inspect</code> refuses a pass that has no reading behind it.</p>
   <div class="shot rv" style="margin-top:34px"><img src="assets/demo-gauges.svg" width="906" height="532"
        alt="Terminal output: flywheel validate runs each gate and reports pass with timings, then the owns check; flywheel inspect refuses a pass with a rule refusal; flywheel verify reports the task against the rules."></div>
 </div></section>
@@ -240,7 +242,7 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
     </div>
     <div class="row rv">
       <h3>Any vendor, swapped at will</h3>
-      <p>Adapters for OpenCode, Claude Code (with a <code>permission_mode</code> per worker), codex and an offline simulator. <code>flywheel doctor</code> probes every configured model and says which are actually reachable, before you dispatch anything.</p>
+      <p>Adapters for OpenCode, Claude Code (with a <code>permission_mode</code> per worker), codex, pi and an offline simulator (<code>sim</code>). <code>flywheel doctor</code> probes every configured model and says which are actually reachable, before you dispatch anything.</p>
     </div>
   </div>
 </div></section>
@@ -260,7 +262,7 @@ footer{padding-block:40px 56px; font-size:14.5px; color:var(--soft)}
         <tr><td><code>owns:</code> check</td><td>A set comparison of the paths actually changed against the declared list.</td></tr>
         <tr><td>Brief hash</td><td>SHA-256 stamped at dispatch, so a work order edited afterwards is detectable.</td></tr>
         <tr><td>Event log</td><td>Append-only. Derived state is a fold over it and is never hand-edited.</td></tr>
-        <tr><td>Rules</td><td><code>flywheel verify</code> checks T1, T3, T4, T5, T8, R1, W1 and P1 as pure functions over that log: same log, same verdict. <code>flywheel land</code> enforces T7 and T9. T2, T6 and parts of T9 and T10 are still design only (<a href="PROTOCOL.html">protocol</a>).</td></tr>
+        <tr><td>Rules</td><td><code>flywheel verify</code> checks T1, T3, T4, T5, T8, R1, W1, P1, L1 and V1 as pure functions over that log: same log, same verdict. <code>flywheel land</code> enforces T7 and T9. T2, T6 and parts of T9 and T10 are still design only (<a href="PROTOCOL.html">protocol</a>).</td></tr>
       </tbody>
     </table>
   </div>
@@ -313,7 +315,7 @@ flywheel upgrade   <span class="cmt"># later, checksum-verified</span></code></p
     <table>
       <thead><tr><th>Command</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>flywheel init</code></td><td>Scaffold the factory state files into a repo.</td></tr>
+        <tr><td><code>flywheel init</code></td><td>Scaffold the factory state files into a repo. <code>--factory</code> also sets up the workshops, the deliver skeleton and the templates.</td></tr>
         <tr><td><code>flywheel brief</code></td><td>Write a linted brief from a tracker issue and record it planned.</td></tr>
         <tr><td><code>flywheel lint</code></td><td>Catch a missing owns, a missing gate, or a live-gate that only repeats a mocked one.</td></tr>
         <tr><td><code>flywheel run</code></td><td>Dispatch a worker and record everything it does.</td></tr>
@@ -321,7 +323,7 @@ flywheel upgrade   <span class="cmt"># later, checksum-verified</span></code></p
         <tr><td><code>flywheel validate</code></td><td>Re-run a task's gates and check its owns boundary. <code>--live</code> adds the real-path gates.</td></tr>
         <tr><td><code>flywheel inspect</code></td><td>Apply the poka-yoke rules and record a verdict.</td></tr>
         <tr><td><code>flywheel review</code></td><td>Re-run a task's gates in an isolated worktree, or run the review agent (<code>--agent</code>).</td></tr>
-        <tr><td><code>flywheel ship</code></td><td>Commit a passed unit's leftovers, merge the integration branch into <code>fw/&lt;task&gt;</code> and re-run its gates.</td></tr>
+        <tr><td><code>flywheel ship</code></td><td>Commit a passed unit's leftovers, merge the integration branch into <code>fw/&lt;task&gt;</code>, re-run its gates, push, open the PR, wait for CI and squash-merge it.</td></tr>
         <tr><td><code>flywheel land</code></td><td>Record a landing for a passed task.</td></tr>
         <tr><td><code>flywheel recover</code></td><td>Report where every unit is, whether the world matches the ledger, and the next safe action.</td></tr>
         <tr><td><code>flywheel supervise</code></td><td>Validate every finished unit that has not been measured yet; <code>--resume-limited</code> re-dispatches rate-limited units.</td></tr>
@@ -330,11 +332,18 @@ flywheel upgrade   <span class="cmt"># later, checksum-verified</span></code></p
         <tr><td><code>flywheel status</code></td><td>Print the factory's deterministic summary.</td></tr>
         <tr><td><code>flywheel factory</code></td><td>The floor at a glance, with an andon for units that stalled or went quiet.</td></tr>
         <tr><td><code>flywheel doctor</code></td><td>Probe every configured model and classify its availability.</td></tr>
+        <tr><td><code>flywheel verify</code></td><td>Check every task in the log against the poka-yoke rules; <code>--all --log</code> also checks the log's hash chain.</td></tr>
+        <tr><td><code>flywheel explain</code></td><td>Tell one task's whole story from the ledger.</td></tr>
+        <tr><td><code>flywheel browser</code>, <code>flywheel desktop</code></td><td>The bridges a worker drives with a <code>tools:</code> line in its brief. Every action is a ledger event.</td></tr>
+        <tr><td><code>flywheel deliver</code></td><td>Take a goal from its branch to a verified deployed build.</td></tr>
+        <tr><td><code>flywheel toolroom</code></td><td>Detect what the project is built from: its stacks, tests, deploy, CI and agent tooling.</td></tr>
+        <tr><td><code>flywheel shell</code></td><td>One terminal workspace: workshops, units, the ledger log, the browser and the desktop.</td></tr>
+        <tr><td><code>flywheel upgrade</code></td><td>Update flywheel to a release, with checksum verification.</td></tr>
         <tr><td><code>flywheel feedback</code></td><td>Curate signals into learnings, and export them without leaking paths or tokens.</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="sub rv" style="margin-top:28px">Every command, flag and exit code is in the <a href="https://github.com/suzworx/flywheel#readme">README on GitHub</a>.</p>
+  <p class="sub rv" style="margin-top:28px">Run <code>flywheel help</code> for every command, and <code>flywheel help &lt;command&gt;</code> for its flags. The <a href="agents.html">For agents</a> page has the exit codes.</p>
 </div></section>
 
 <section class="closing"><div class="wrap">
