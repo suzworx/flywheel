@@ -70,12 +70,22 @@ func fakeFlywheel(t *testing.T, canned map[string]string) string {
 			t.Fatal(err)
 		}
 	}
-	exe, err := os.ReadFile(built)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// A hard link, not a copy: a copy keeps a write handle open while a parallel
+	// test forks, and on Linux the child inherits it until its exec, so running
+	// the copy fails with "text file busy" (ETXTBSY). The fallback copy is
+	// written under another name and renamed, so the path that runs never had
+	// a write handle.
 	bin := filepath.Join(dir, filepath.Base(built))
-	write(bin, exe)
+	if err := os.Link(built, bin); err != nil {
+		exe, err := os.ReadFile(built)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(bin+".tmp", exe)
+		if err := os.Rename(bin+".tmp", bin); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, out := range canned {
 		write(filepath.Join(dir, "canned", name), []byte(out))
 	}
