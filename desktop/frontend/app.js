@@ -46,7 +46,7 @@
     turns: {}, diffs: {}, evidence: {}, local: {}, drafts: [],
     tab: "brief", inspOpen: null, collapsed: new Set(["earlier"]), days: new Set(), earlierShown: PAGE,
     open: new Set(), selFile: null, hist: { range: "7d", outcome: "", q: "", shown: PAGE }, diffMode: "unified",
-    seen: {}, mock: false, loaded: false, gloss: false, pillSeen: new Set(), pillPrimed: new Set(),
+    project: null, seen: {}, mock: false, loaded: false, gloss: false, pillSeen: new Set(), pillPrimed: new Set(),
   };
 
   // ------------------------------------------------------------------ DOM helpers
@@ -187,8 +187,9 @@
   }
 
   // ------------------------------------------------------------------ seen / new activity
-  function loadSeen() { if (S.mock) { S.seen = {}; return; } try { S.seen = JSON.parse(localStorage.getItem("flywheel.seen") || "{}"); } catch (e) { S.seen = {}; } }
-  function saveSeen() { if (S.mock) return; try { localStorage.setItem("flywheel.seen", JSON.stringify(S.seen)); } catch (e) { /* storage may be unavailable */ } }
+  const seenKey = () => "flywheel.seen:" + ((S.project && S.project.dir) || "");
+  function loadSeen() { if (S.mock) { S.seen = {}; return; } try { S.seen = JSON.parse(localStorage.getItem(seenKey()) || "{}"); } catch (e) { S.seen = {}; } }
+  function saveSeen() { if (S.mock) return; try { localStorage.setItem(seenKey(), JSON.stringify(S.seen)); } catch (e) { /* storage may be unavailable */ } }
   function baselineSeen() { let c = false; for (const u of S.units) if (!(u.id in S.seen)) { S.seen[u.id] = u.updatedAt || ""; c = true; } if (c) saveSeen(); }
   const isNew = (u) => u && S.seen[u.id] !== undefined && (u.updatedAt || "") !== S.seen[u.id] && !(S.route.id === u.id && /unit|diff/.test(S.route.view));
   function markSeen(id) { const u = unitById(id); if (u) { S.seen[id] = u.updatedAt || ""; saveSeen(); } }
@@ -258,7 +259,9 @@
   }
   function stageCounts() { const c = {}; for (const s of STAGES) c[s] = unitsIn(s).length; return c; }
   const takt = () => { const t = S.factory && S.factory.takt; return t && t.budget ? t : null; };
-  const repoName = () => { const f = S.factory || {}; const r = f.repo || (f.dir && f.dir !== "." ? f.dir : ""); return r || "this project"; };
+  const repoName = () => { if (S.project && S.project.name) return S.project.name; const f = S.factory || {}; const r = f.repo || (f.dir && f.dir !== "." ? f.dir : ""); return r || "this project"; };
+  // a project is open and has a ledger: only then does the window call any other service method
+  const projectReady = () => !!(S.project && S.project.dir && S.project.hasLedger !== false);
   function leadName() { const l = S.factory && S.factory.staffing && S.factory.staffing.lead; return l && l !== "not registered" ? l : "claude"; }
   const lineFor = (w) => ((S.factory && S.factory.lines) || []).find((l) => l.name === w);
   const workerLabel = (w) => { const l = lineFor(w); return l && l.model ? shortModel(l.model) : w || "default"; };
@@ -395,10 +398,10 @@
     drawSidebar();
     const view = $("view"); const r = S.route;
     view.classList.toggle("enter", !keep);
-    const draw = { home: drawHome, line: drawLine, stage: drawStage, history: drawHistory, draft: drawDraft, unit: drawUnit, diff: drawDiff }[r.view] || drawHome;
+    const draw = !projectReady() ? drawWelcome : { home: drawHome, line: drawLine, stage: drawStage, history: drawHistory, draft: drawDraft, unit: drawUnit, diff: drawDiff }[r.view] || drawHome;
     fill(view, draw());
     drawInspector();
-    document.title = repoName() + " — flywheel";
+    document.title = S.project && S.project.dir ? repoName() + " — flywheel" : "flywheel";
     if (!keep) requestAnimationFrame(() => view.classList.remove("enter"));
   }
   function crumbs(list) {
@@ -464,7 +467,8 @@
       }
       box.append(g);
     }
-    if (S.loaded && !box.children.length) box.append(h("div", { class: "gempty" }, "No units yet. Describe work on Home and the lead will plan it."));
+    if (!projectReady()) box.replaceChildren(h("div", { class: "gempty" }, S.project && S.project.dir ? "This project has no ledger yet." : "Open a project to see its units."));
+    else if (S.loaded && !box.children.length) box.append(h("div", { class: "gempty" }, "No units yet. Describe work on Home and the lead will plan it."));
     if (focusId) { const r = box.querySelector(`[data-id="${CSS.escape(focusId)}"]`); if (r) r.focus({ preventScroll: true }); }
     for (const [id, v] of [["nav-home", "home"], ["nav-line", "line"], ["nav-history", "history"]]) {
       const on = S.route.view === v || (v === "line" && S.route.view === "stage");
@@ -477,9 +481,18 @@
     const gaps = S.factory && S.factory.toolroom ? S.factory.toolroom.gaps : 0;
     $("nav-tool-badge").textContent = gaps ? plural(gaps, "gap") : "";
     const branch = (S.factory && S.factory.branch) || "";
-    fill($("project-wrap"), menuButton(h("button", { class: "row project", type: "button", "aria-label": "Project " + repoName() + (branch ? " on " + branch : "") },
-      h("span", { class: "grow ell" }, h("b", null, repoName()), branch ? h("span", { class: "muted" }, " · " + branch) : null), icon("down", 14)), "up", () => [
-      ["Repository status", () => openPalette(">status")], ["Recover report for " + (branch || "this branch"), () => openPalette(">recover")], ["Switching projects is not in this build yet", null]]));
+    $("new-work").disabled = !projectReady();
+    const hasDir = S.project && S.project.dir;
+    const pname = hasDir ? repoName() : "No project open";
+    const pbranch = (S.project && S.project.branch) || branch;
+    fill($("project-wrap"), menuButton(h("button", { class: "row project", type: "button", "aria-label": "Project: " + pname + (pbranch ? " on " + pbranch : "") },
+      h("span", { class: "grow ell" }, h("b", null, pname), pbranch && hasDir ? h("span", { class: "muted" }, " · " + pbranch) : null), icon("down", 14)), "up", () => {
+      const items = [["Open project…", openProject]];
+      const recent = recentOthers();
+      if (recent.length) { items.push(["Switch to a recent project", null]); for (const d of recent) items.push([baseName(d) + "  ·  " + d, () => switchProject(d)]); }
+      if (projectReady()) items.push(["Repository status", () => openPalette(">status")], ["Recover report for " + (pbranch || "this branch"), () => openPalette(">recover")]);
+      return items;
+    }));
   }
   function unitRow(u, key) {
     const sel = /unit|diff/.test(S.route.view) && S.route.id === u.id;
@@ -1558,6 +1571,7 @@
     return refreshing;
   }
   async function refreshOnce() {
+    if (!projectReady()) return;
     try {
       const [units, factory] = await Promise.all([safe("Read units", () => call("Units")), safe("Read the factory", () => call("Factory"))]);
       if (Array.isArray(units)) { S.units = units; if (!S.loaded) { S.loaded = true; baselineSeen(); } }
@@ -1572,8 +1586,9 @@
       if (/unit|diff/.test(S.route.view)) await loadUnit();
     } catch (e) { banner("Refresh: " + errText(e)); }
   }
-  async function refreshCost() { const c = await safe("Read cost", () => call("Cost")); if (c) { S.cost = c; if (S.route.view === "unit" && S.tab === "cost") drawInspector(); } }
+  async function refreshCost() { if (!projectReady()) return; const c = await safe("Read cost", () => call("Cost")); if (c) { S.cost = c; if (S.route.view === "unit" && S.tab === "cost") drawInspector(); } }
   function pollTurns() {
+    if (!projectReady()) return;
     if (document.hidden || S.route.view !== "unit" || !S.unit) return;
     const lu = unitById(S.route.id); if (!lu || groupOf(lu) !== "in-flight") return;
     const a = selAttempt(); if (a === latestAttempt(S.unit)) loadTurns(S.route.id, a);
@@ -1634,14 +1649,28 @@
   async function start() {
     wire();
     await connect();
+    let p = null;
+    try { p = await call("Project"); } catch (e) { p = null; }
+    // a service without Project() runs inside one project already
+    S.project = p && typeof p === "object" ? p : { dir: ".", name: "", branch: "", hasLedger: true, recent: [] };
+    setInterval(tick, 1000);
+    setInterval(refresh, UNITS_MS);
+    setInterval(pollTurns, TURNS_MS);
+    setInterval(refreshCost, COST_MS);
+    await boot(true);
+  }
+  // load everything for the open project; called at start and after every switch
+  async function boot(first) {
     loadSeen();
+    if (!projectReady()) { render(); return; }
     const w = await safe("Read workers", () => call("Workers"));
     S.workers = Array.isArray(w) && w.length ? w : ["default"];
     S.worker = S.workers.includes("deepseek") ? "deepseek" : S.workers[0];
-    if (S.mock) seedMockConversation();
+    if (S.mock && first) seedMockConversation();
     render();
     await refresh();
     refreshCost();
+    if (!first) { render(); return; }
     // a preview deep link: #unit/<id>[/<attempt>], #line, #stage/<ws>, #history[/<range>], #diff/<id>[/<path>]
     if (location.hash.length > 1) {
       const parts = location.hash.slice(1).split("/").map(decodeURIComponent); const [v, a, b] = parts;
@@ -1651,10 +1680,47 @@
       else if (v === "history") { S.hist.range = a || "7d"; go({ view: "history" }, { replace: true }); }
       else if (v === "diff" && a) go({ view: "diff", id: a, path: parts.slice(2).join("/") || undefined }, { replace: true });
     } else render();
-    setInterval(tick, 1000);
-    setInterval(refresh, UNITS_MS);
-    setInterval(pollTurns, TURNS_MS);
-    setInterval(refreshCost, COST_MS);
+  }
+
+  // ------------------------------------------------------------------ projects
+  const baseName = (d) => String(d || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || d;
+  const recentOthers = () => ((S.project && S.project.recent) || []).filter((d) => d && d !== (S.project && S.project.dir));
+  async function openProject() { const p = await safe("Open a project", () => call("OpenProject")); if (p) applyProject(p); }
+  async function switchProject(dir) { const p = await safe("Switch to " + dir, () => call("SwitchProject", dir)); if (p) applyProject(p); }
+  function applyProject(p) {
+    const changed = !S.project || p.dir !== S.project.dir || p.hasLedger !== S.project.hasLedger;
+    S.project = p;
+    if (!changed) { render(); return; }
+    // a different project: forget every view of the old one, then read the new one
+    Object.assign(S, {
+      route: { view: "home" }, back: [], units: [], factory: null, factoryAt: 0, taktStart: 0, cost: null, unitWorker: {},
+      unitId: null, unit: null, unitErr: "", peeks: {}, turns: {}, diffs: {}, evidence: {}, local: {}, drafts: [],
+      tab: "brief", inspOpen: null, days: new Set(), earlierShown: PAGE, open: new Set(), selFile: null,
+      hist: { range: "7d", outcome: "", q: "", shown: PAGE }, loaded: false, gloss: false, pillSeen: new Set(), pillPrimed: new Set(),
+    });
+    homeDraft = "";
+    closePalette(); closeMenu();
+    $("banners").replaceChildren();
+    if (projectReady()) toast("Opened " + repoName());
+    boot(false);
+  }
+  function drawWelcome() {
+    const p = S.project || {}; const noLedger = !!p.dir && p.hasLedger === false;
+    const mark = h("span", { class: "wmark", "aria-hidden": "true" });
+    mark.innerHTML = '<svg width="56" height="56" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2"/><circle cx="12" cy="12" r="3.5" fill="var(--accent)"/></svg>';
+    const cmd = h("button", { class: "cmdchip", type: "button", title: "Copy the command", "aria-label": "Copy the command flywheel init", onclick: () => copy("flywheel init") }, h("span", { class: "mono" }, "flywheel init"), icon("copy", 13));
+    const recent = recentOthers();
+    return h("div", { class: "welcome scroller" }, h("div", { class: "wcard" }, mark,
+      h("h1", null, noLedger ? (p.name || baseName(p.dir)) + " has no .flywheel ledger yet" : "Open a project"),
+      noLedger ? h("p", { class: "wnote" }, "Run ", cmd, " in ", h("span", { class: "mono" }, p.dir), " to create the ledger, then open it again.")
+        : h("p", { class: "muted" }, "flywheel builds inside your repository: the lead plans units, workers build them, flywheel measures."),
+      h("div", { class: "acts-row center" },
+        h("button", { class: "btn pri lgbtn", type: "button", onclick: openProject }, noLedger ? "Open another project" : "Open a project"),
+        noLedger ? h("button", { class: "btn lgbtn", type: "button", onclick: () => switchProject(p.dir) }, "Check again") : null),
+      recent.length ? h("section", { class: "wrecent", "aria-label": "Recent projects" }, h("div", { class: "lbl" }, "Recent projects"),
+        h("div", { class: "hlist" }, recent.map((d) => h("button", { class: "wrow navitem", type: "button", title: d, onclick: () => switchProject(d) },
+          icon("file", 15), h("b", { class: "ell" }, baseName(d)), h("span", { class: "muted mono ell" }, d), icon("right", 12, 2.5))))) : null,
+      h("p", { class: "wfoot muted" }, "A project is a git repository with a .flywheel ledger. New to flywheel? Run ", noLedger ? h("span", { class: "mono" }, "flywheel init") : cmd, " in your repository first.")));
   }
 
   // the sample conversation the design mockup shows, so the preview reads like the real flow

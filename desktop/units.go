@@ -92,7 +92,11 @@ func groupOf(status string, updated time.Time, now time.Time) string {
 
 // Units is every unit in the ledger, grouped and newest first within each group.
 func (a *App) Units() ([]Unit, error) {
-	raw, err := a.cached(minPoll, "state", "--json")
+	dir, err := a.needDir()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := a.cached(dir, minPoll, "state", "--json")
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +105,7 @@ func (a *App) Units() ([]Unit, error) {
 		return nil, fmt.Errorf("read flywheel state --json: %w", err)
 	}
 	costs := map[string]float64{}
-	if raw, err := a.cached(15*time.Second, "cost", "--json"); err == nil {
+	if raw, err := a.cached(dir, 15*time.Second, "cost", "--json"); err == nil {
 		var c costFile
 		if json.Unmarshal(raw, &c) == nil {
 			for _, t := range c.Tasks {
@@ -110,7 +114,7 @@ func (a *App) Units() ([]Unit, error) {
 		}
 	}
 	workerOf := map[string]string{}
-	if cfg, err := a.config(); err == nil {
+	if cfg, err := a.config(dir); err == nil {
 		for _, w := range cfg.Workers {
 			if _, seen := workerOf[w.Model]; !seen && w.Model != "" {
 				workerOf[w.Model] = w.Name
@@ -157,9 +161,9 @@ func (a *App) Units() ([]Unit, error) {
 }
 
 // config is `flywheel config show`, cached; config is not the ledger, but the CLI prints it.
-func (a *App) config() (configFile, error) {
+func (a *App) config(dir string) (configFile, error) {
 	var cfg configFile
-	raw, err := a.cached(30*time.Second, "config", "show")
+	raw, err := a.cached(dir, 30*time.Second, "config", "show")
 	if err != nil {
 		return cfg, err
 	}
@@ -171,7 +175,7 @@ func (a *App) config() (configFile, error) {
 
 // Workers is the worker names in the config, in its order.
 func (a *App) Workers() ([]string, error) {
-	cfg, err := a.config()
+	cfg, err := a.config(a.projectDir())
 	if err != nil {
 		return nil, err
 	}
@@ -182,9 +186,9 @@ func (a *App) Workers() ([]string, error) {
 	return names, nil
 }
 
-// passthrough decodes a flywheel --json object as is.
-func (a *App) passthrough(args ...string) (map[string]any, error) {
-	raw, err := a.cached(minPoll, args...)
+// passthrough decodes a flywheel --json object, run in dir, as is.
+func (a *App) passthrough(dir string, args ...string) (map[string]any, error) {
+	raw, err := a.cached(dir, minPoll, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -200,29 +204,36 @@ func (a *App) Unit(id string) (map[string]any, error) {
 	if err := checkID("task id", id); err != nil {
 		return nil, err
 	}
-	return a.passthrough("explain", id, "--json")
+	return a.passthrough(a.projectDir(), "explain", id, "--json")
 }
 
 // Factory is `flywheel factory --json`: lines, staffing, units at their stations.
 func (a *App) Factory() (map[string]any, error) {
-	m, err := a.passthrough("factory", "--json")
+	dir, err := a.needDir()
+	if err != nil {
+		return nil, err
+	}
+	m, err := a.passthrough(dir, "factory", "--json")
 	if err != nil {
 		return m, err
 	}
 	if _, ok := m["repo"]; !ok {
-		m["repo"] = filepath.Base(a.dir)
+		m["repo"] = filepath.Base(dir)
 	}
 	if _, ok := m["branch"]; !ok {
-		m["branch"] = a.branch()
+		m["branch"] = a.branch(dir)
 	}
 	return m, nil
 }
 
-// branch is the project checkout's current branch, read-only from git, cached
-// with the other reads; "" when the directory is not a git checkout.
-func (a *App) branch() string {
+// branch is dir's current git branch, read-only from git, cached with the other reads;
+// "" when the directory is not a git checkout.
+func (a *App) branch(dir string) string {
+	if dir == "" {
+		return ""
+	}
 	a.mu.Lock()
-	if time.Since(a.branchAt) < 30*time.Second {
+	if a.branchDir == dir && time.Since(a.branchAt) < 30*time.Second {
 		b := a.branchName
 		a.mu.Unlock()
 		return b
@@ -230,16 +241,16 @@ func (a *App) branch() string {
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := a.command(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD").Output()
+	out, err := a.command(ctx, dir, "git", "rev-parse", "--abbrev-ref", "HEAD").Output()
 	b := ""
 	if err == nil {
 		b = strings.TrimSpace(string(out))
 	}
 	a.mu.Lock()
-	a.branchName, a.branchAt = b, time.Now()
+	a.branchDir, a.branchName, a.branchAt = dir, b, time.Now()
 	a.mu.Unlock()
 	return b
 }
 
 // Cost is `flywheel cost --json`: tokens and dollars per task.
-func (a *App) Cost() (map[string]any, error) { return a.passthrough("cost", "--json") }
+func (a *App) Cost() (map[string]any, error) { return a.passthrough(a.projectDir(), "cost", "--json") }

@@ -45,14 +45,17 @@ const turnsChunk = 4 << 20
 const ioCap = 64 << 10
 
 // runPath is .flywheel/runs/<id>.<attempt>.jsonl, refused unless it stays inside runs.
-func (a *App) runPath(id, attempt string) (string, error) {
+func (a *App) runPath(dir, id, attempt string) (string, error) {
+	if dir == "" {
+		return "", errNoProject
+	}
 	if err := checkID("task id", id); err != nil {
 		return "", err
 	}
 	if err := checkID("attempt", attempt); err != nil {
 		return "", err
 	}
-	runs := filepath.Join(a.dir, ".flywheel", "runs")
+	runs := filepath.Join(dir, ".flywheel", "runs")
 	p := filepath.Join(runs, id+"."+attempt+".jsonl")
 	if rel, err := filepath.Rel(runs, p); err != nil || rel != filepath.Base(p) {
 		return "", fmt.Errorf("run file %s is outside %s", p, runs)
@@ -65,7 +68,7 @@ func (a *App) runPath(id, attempt string) (string, error) {
 // empty page; an offset past the end (a rewritten file) starts over.
 func (a *App) Turns(id, attempt string, offset int64) (TurnsPage, error) {
 	page := TurnsPage{Turns: []Turn{}, Offset: offset}
-	p, err := a.runPath(id, attempt)
+	p, err := a.runPath(a.projectDir(), id, attempt)
 	if err != nil {
 		return page, err
 	}

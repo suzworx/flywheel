@@ -55,9 +55,13 @@ func (a *App) Ask(text string) (LeadReply, error) {
 	if strings.TrimSpace(text) == "" {
 		return LeadReply{Briefs: []ProposedBrief{}}, fmt.Errorf("ask the lead something")
 	}
+	dir, err := a.needDir()
+	if err != nil {
+		return LeadReply{Briefs: []ProposedBrief{}}, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	cmd := a.command(ctx, a.claude, "-p", "--output-format", "json", leadPrompt+text)
+	cmd := a.command(ctx, dir, a.claude, "-p", "--output-format", "json", leadPrompt+text)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb

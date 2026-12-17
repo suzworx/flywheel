@@ -544,3 +544,24 @@ button.ucard.ucard-h { border: 1px solid var(--line); border-radius: 12px; paddi
 .srow .dot, .srow .mark { margin-right: 6px; vertical-align: middle; }
 .line > *, .home > *, .col > * { flex-shrink: 0; }
 .faillist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font: var(--t13); } .faillist .mono { font-size: 12px; overflow-wrap: anywhere; }
+
+/* no project / no ledger */
+.welcome { flex: 1; overflow-y: auto; display: flex; justify-content: center; padding: 12vh 24px 48px; background: var(--bg); }
+.wcard { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.wmark { display: inline-flex; margin-bottom: 4px; }
+.wcard h1 { font: var(--t28); font-weight: 700; letter-spacing: -.01em; }
+.wnote { font: var(--t14); color: var(--text); }
+.acts-row.center { justify-content: center; margin-top: 6px; }
+.btn.lgbtn { min-height: 40px; padding: 0 18px; font: var(--t14); font-weight: 600; }
+.wrecent { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+.wrow { display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) 12px; gap: 10px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line-soft); background: none; padding: 10px 14px; text-align: left; font: var(--t14); color: var(--text); }
+.wrow:last-child { border-bottom: 0; }
+.wrow:hover { background: var(--hover); }
+.wrow svg { color: var(--muted); }
+.wrow .mono { font-size: 12px; }
+.wfoot { font: var(--t13); margin-top: 18px; max-width: 460px; }
+.cmdchip { display: inline-flex; align-items: center; gap: 6px; vertical-align: baseline; border: 1px solid var(--line-input); border-radius: 6px; background: var(--chip); padding: 0 6px; color: var(--text); }
+.cmdchip:hover { border-color: var(--accent); }
+.cmdchip .mono { font-size: 12px; }
+
+button:disabled { opacity: .45; cursor: not-allowed; }

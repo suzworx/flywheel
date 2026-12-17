@@ -27,23 +27,27 @@ const desktopSession = "desktop"
 //   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output;
 //   - evidence: flywheel explain <id> --evidence <arg>, read-only: one gate log in Output.
 func (a *App) Act(action, id, arg string) (Result, error) {
+	dir, err := a.needDir()
+	if err != nil {
+		return Result{}, err
+	}
 	if err := checkID("task id", id); err != nil {
 		return Result{}, err
 	}
 	switch action {
 	case "diff":
-		return a.do(time.Minute, "explain", id, "--diff")
+		return a.do(dir, time.Minute, "explain", id, "--diff")
 	case "evidence":
 		if strings.TrimSpace(arg) == "" {
 			return Result{}, errors.New("evidence needs the gate log path from a validated event")
 		}
-		return a.do(time.Minute, "explain", id, "--evidence", arg)
+		return a.do(dir, time.Minute, "explain", id, "--evidence", arg)
 	}
 	defer a.invalidate()
 	switch action {
 	case "dispatch":
 		args := []string{"run", id, "--worktree"}
-		if c, ok := a.correctionArgs(id); ok {
+		if c, ok := a.correctionArgs(dir, id); ok {
 			args = c
 		}
 		if arg != "" {
@@ -53,29 +57,29 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 			args = append(args, "--worker", arg)
 		}
 		args = append(args, "--session", desktopSession)
-		return a.start(args)
+		return a.start(dir, args)
 	case "validate":
-		return a.do(time.Hour, "validate", id)
+		return a.do(dir, time.Hour, "validate", id)
 	case "accept":
-		return a.do(10*time.Minute, "inspect", id, "--verdict", "pass", "--session", desktopSession)
+		return a.do(dir, 10*time.Minute, "inspect", id, "--verdict", "pass", "--session", desktopSession)
 	case "sendBack":
 		if strings.TrimSpace(arg) == "" {
 			return Result{}, errors.New("send back needs a note saying what to fix")
 		}
-		if err := a.writeCorrection(id, arg); err != nil {
+		if err := a.writeCorrection(dir, id, arg); err != nil {
 			return Result{}, err
 		}
-		return a.do(10*time.Minute, "inspect", id, "--verdict", "rework", "--note", arg, "--session", desktopSession)
+		return a.do(dir, 10*time.Minute, "inspect", id, "--verdict", "rework", "--note", arg, "--session", desktopSession)
 	case "land":
-		return a.do(time.Hour, "land", id, "--merge")
+		return a.do(dir, time.Hour, "land", id, "--merge")
 	}
 	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land, diff or evidence)", action)
 }
 
 // start launches `flywheel <args>` without waiting: a dispatch lives as long as its worker.
-func (a *App) start(args []string) (Result, error) {
+func (a *App) start(dir string, args []string) (Result, error) {
 	begin := time.Now()
-	cmd := a.command(context.Background(), a.bin, args...)
+	cmd := a.command(context.Background(), dir, a.bin, args...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -107,7 +111,11 @@ func (a *App) Approve(id, body string) (Result, error) {
 	if strings.TrimSpace(body) == "" {
 		return Result{}, fmt.Errorf("brief %s is empty", id)
 	}
-	dir := filepath.Join(a.dir, ".flywheel", "briefs")
+	proj, err := a.needDir()
+	if err != nil {
+		return Result{}, err
+	}
+	dir := filepath.Join(proj, ".flywheel", "briefs")
 	path := filepath.Join(dir, id+".txt")
 	if _, err := os.Stat(path); err == nil {
 		return Result{}, fmt.Errorf("brief %s already exists; pick another id", path)
@@ -125,7 +133,7 @@ func (a *App) Approve(id, body string) (Result, error) {
 	}
 	defer a.invalidate()
 	rel := filepath.ToSlash(filepath.Join(".flywheel", "briefs", id+".txt"))
-	return a.do(2*time.Minute, "log", "--task", id, "--kind", "planned", "--brief", rel, "--session", desktopSession)
+	return a.do(proj, 2*time.Minute, "log", "--task", id, "--kind", "planned", "--brief", rel, "--session", desktopSession)
 }
 
 // writeFileAtomic writes body to path through a temp file and a rename.
@@ -153,15 +161,15 @@ func writeFileAtomic(path, body string) error {
 
 // deltaPath is the unit's default correction delta, the file `flywheel run
 // --resume` sends when no --delta is given.
-func (a *App) deltaPath(id string) (abs, rel string) {
+func (a *App) deltaPath(dir, id string) (abs, rel string) {
 	rel = filepath.ToSlash(filepath.Join(".flywheel", "briefs", id+".delta.txt"))
-	return filepath.Join(a.dir, filepath.FromSlash(rel)), rel
+	return filepath.Join(dir, filepath.FromSlash(rel)), rel
 }
 
 // writeCorrection records a send-back note as the unit's correction delta, so
 // the next dispatch carries it to the worker instead of re-sending the brief.
-func (a *App) writeCorrection(id, note string) error {
-	abs, _ := a.deltaPath(id)
+func (a *App) writeCorrection(dir, id, note string) error {
+	abs, _ := a.deltaPath(dir, id)
 	body := "Correction from the owner (the unit was sent back):\n\n" + strings.TrimSpace(note) +
 		"\n\nThe brief .flywheel/briefs/" + id + ".txt still applies; change only what this correction asks.\n"
 	return writeFileAtomic(abs, body)
@@ -171,12 +179,12 @@ func (a *App) writeCorrection(id, note string) error {
 // correction: a resume of the worker's session with the delta when it has one,
 // else a fresh session in a worktree whose prompt is the delta. ok is false
 // when the unit has no pending correction.
-func (a *App) correctionArgs(id string) (args []string, ok bool) {
-	abs, rel := a.deltaPath(id)
+func (a *App) correctionArgs(dir, id string) (args []string, ok bool) {
+	abs, rel := a.deltaPath(dir, id)
 	if _, err := os.Stat(abs); err != nil {
 		return nil, false
 	}
-	raw, err := a.cached(minPoll, "state", "--json")
+	raw, err := a.cached(dir, minPoll, "state", "--json")
 	if err != nil {
 		return nil, false
 	}

@@ -23,7 +23,9 @@ const minPoll = 3 * time.Second
 // the window never disagrees with the CLI. The one file it reads itself is a worker's run
 // stream (.flywheel/runs/<task>.<attempt>.jsonl), read-only, for live turns.
 type App struct {
-	dir    string // the directory whose .flywheel ledger the window shows
+	dmu sync.RWMutex
+	dir string // the directory whose .flywheel ledger the window shows; "" when no project is open
+
 	bin    string // the flywheel binary commands run through
 	claude string // the claude binary the lead chat runs through
 	now    func() time.Time
@@ -36,8 +38,13 @@ type App struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc // the running Advanced command's, or nil
 
+	branchDir  string    // the directory branchName was read in
 	branchName string    // the checkout branch, cached by branch()
 	branchAt   time.Time // when branchName was read
+
+	settingsDir string                             // where settings.json lives; "" keeps nothing
+	pickDir     func(start string) (string, error) // the native folder picker; "" when cancelled
+	setTitle    func(title string)                 // retitles the window
 }
 
 type cacheEntry struct {
@@ -61,19 +68,40 @@ func NewApp(dir, bin string, now func() time.Time) *App {
 	return &App{dir: dir, bin: bin, claude: "claude", now: now, cache: map[string]*cacheEntry{}}
 }
 
+// errNoProject is what every method that needs a project returns while none is open.
+var errNoProject = errors.New("no project open")
+
+// projectDir is the open project's directory, "" when none is open. Every read of the
+// project directory goes through it (or needDir): SwitchProject may change it at any time.
+func (a *App) projectDir() string {
+	a.dmu.RLock()
+	defer a.dmu.RUnlock()
+	return a.dir
+}
+
+// needDir is the open project's directory, or errNoProject. A method reads it once and
+// uses that value throughout, so a switch mid-call never splits one action across two
+// projects.
+func (a *App) needDir() (string, error) {
+	if d := a.projectDir(); d != "" {
+		return d, nil
+	}
+	return "", errNoProject
+}
+
 // command is the one place the app builds a child process: every program it starts
-// (flywheel, claude, anything) runs in the ledger directory with its console window
+// (flywheel, claude, anything) runs in the project directory dir with its console window
 // hidden, so nothing flashes over the GUI on Windows.
-func (a *App) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+func (a *App) command(ctx context.Context, dir, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = a.dir
+	cmd.Dir = dir
 	hideWindow(cmd)
 	return cmd
 }
 
-// output runs `flywheel <args>` and returns its stdout; a failure carries stderr.
-func (a *App) output(ctx context.Context, args ...string) ([]byte, error) {
-	cmd := a.command(ctx, a.bin, args...)
+// output runs `flywheel <args>` in dir and returns its stdout; a failure carries stderr.
+func (a *App) output(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	cmd := a.command(ctx, dir, a.bin, args...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
@@ -83,13 +111,17 @@ func (a *App) output(ctx context.Context, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// cached runs `flywheel <args>` at most once per ttl (never more often than minPoll);
-// concurrent callers of the same command share one run.
-func (a *App) cached(ttl time.Duration, args ...string) ([]byte, error) {
+// cached runs `flywheel <args>` in dir at most once per ttl (never more often than
+// minPoll); concurrent callers of the same command share one run. The key carries dir,
+// so a read still running when the project switches never answers for the new one.
+func (a *App) cached(dir string, ttl time.Duration, args ...string) ([]byte, error) {
+	if dir == "" {
+		return nil, errNoProject
+	}
 	if ttl < minPoll {
 		ttl = minPoll
 	}
-	key := strings.Join(args, "\x00")
+	key := dir + "\x00" + strings.Join(args, "\x00")
 	a.cmu.Lock()
 	e := a.cache[key]
 	if e == nil {
@@ -105,7 +137,7 @@ func (a *App) cached(ttl time.Duration, args ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	e.out, e.err = a.output(ctx, args...)
+	e.out, e.err = a.output(ctx, dir, args...)
 	e.at, e.ok = a.now(), true
 	return e.out, e.err
 }
@@ -117,17 +149,20 @@ func (a *App) invalidate() {
 	a.cmu.Unlock()
 }
 
-// do runs `flywheel <args>` to completion and reports it as a Result; a non-zero exit
-// is a Result, not an error.
-func (a *App) do(timeout time.Duration, args ...string) (Result, error) {
+// do runs `flywheel <args>` in dir to completion and reports it as a Result; a non-zero
+// exit is a Result, not an error.
+func (a *App) do(dir string, timeout time.Duration, args ...string) (Result, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	return a.runResult(ctx, args)
+	return a.runResult(ctx, dir, args)
 }
 
-func (a *App) runResult(ctx context.Context, args []string) (Result, error) {
+func (a *App) runResult(ctx context.Context, dir string, args []string) (Result, error) {
+	if dir == "" {
+		return Result{}, errNoProject
+	}
 	start := time.Now()
-	cmd := a.command(ctx, a.bin, args...)
+	cmd := a.command(ctx, dir, a.bin, args...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -158,6 +193,10 @@ func checkID(what, id string) error {
 // Advanced raw-command palette. A leading "flywheel" is dropped, so pasting a whole
 // command line works. One command runs at a time.
 func (a *App) Run(command string) (Result, error) {
+	dir, err := a.needDir()
+	if err != nil {
+		return Result{}, err
+	}
 	args, err := SplitArgs(command)
 	if err != nil {
 		return Result{}, err
@@ -187,7 +226,7 @@ func (a *App) Run(command string) (Result, error) {
 		cancel()
 	}()
 	defer a.invalidate()
-	return a.runResult(ctx, args)
+	return a.runResult(ctx, dir, args)
 }
 
 // Stop cancels the running Advanced command, if any, and reports whether one was running.

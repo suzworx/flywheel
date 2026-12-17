@@ -242,6 +242,12 @@
   let reveal = 4; // theme-tokens turns grow while it is open
   const result = (argv, output, code = 0) => delay({ argv, output, code, millis: 80 + Math.round(rand() * 900) }, 450);
 
+  // projects: ?noproject starts with none open; demo-app is a repository without a ledger
+  const PROJECTS = { "~/code/flywheel": { name: "suzworx/flywheel", branch: "main", hasLedger: true }, "~/code/demo-app": { name: "demo-app", branch: "main", hasLedger: false } };
+  const q = location.search;
+  let project = /[?&]noproject/.test(q) ? { dir: "", name: "", branch: "", hasLedger: false }
+    : /[?&]noledger/.test(q) ? { dir: "~/code/demo-app", ...PROJECTS["~/code/demo-app"] } : { dir: "~/code/flywheel", ...PROJECTS["~/code/flywheel"] };
+  const projectInfo = () => ({ ...project, recent: Object.keys(PROJECTS) });
   window.FLYWHEEL_MOCK = {
     Units: () => delay(units.map(listUnit)),
     Unit: (id) => { const u = units.find((x) => x.id === id); return u ? delay(explain(u)) : fail("explain " + id + ": no such task"); },
@@ -319,6 +325,15 @@
       return fail("unknown action " + action);
     },
     Stop: () => { stopped = true; return delay({ argv: ["stop"], output: "stopped", code: 0, millis: 5 }); },
+    Project: () => delay(projectInfo(), 60),
+    OpenProject: () => { project = { dir: "~/code/flywheel", ...PROJECTS["~/code/flywheel"] }; return delay(projectInfo(), 300); },
+    SwitchProject: (dir) => { if (!PROJECTS[dir]) return fail("switch " + dir + ": not a git repository"); project = { dir, ...PROJECTS[dir] }; return delay(projectInfo(), 200); },
     Run: (command) => /^(validate|test|deliver|verify)/.test(command) ? new Promise((res) => { stopped = false; let n = 0; const t = setInterval(() => { n++; if (stopped || n > 60) { clearInterval(t); res({ argv: ["flywheel", ...command.split(/\s+/)], output: stopped ? "stopped by the owner" : "verify: 1312 events, chain intact", code: stopped ? 130 : 0, millis: n * 100 }); } }, 100); }) : result(["flywheel", ...command.split(/\s+/)], command.startsWith("status") ? "units " + units.length + " · in flight 2 · needs you 1 · landed today 3" : "ok"),
   };
+  // with no project (or no ledger) every other method errors, as the service does
+  for (const k of Object.keys(window.FLYWHEEL_MOCK)) {
+    if (["Project", "OpenProject", "SwitchProject"].includes(k)) continue;
+    const fn = window.FLYWHEEL_MOCK[k];
+    window.FLYWHEEL_MOCK[k] = (...a) => (project.dir && project.hasLedger ? fn(...a) : fail("no project open"));
+  }
 })();
