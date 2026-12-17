@@ -9,6 +9,9 @@
 #   bash scripts/demo.sh --part gauges     # validate -> inspect -> verify
 #   bash scripts/demo.sh --part factory    # the factory floor at a glance
 #   bash scripts/demo.sh --part stats      # the factory's own numbers
+#   bash scripts/demo.sh --part shell      # flywheel shell, one headless frame (needs node)
+#   bash scripts/demo.sh --part tools      # flywheel browser + desktop gates (needs Chrome,
+#                                          # Edge or Chromium; not part of the full transcript)
 set -euo pipefail
 
 part="all"
@@ -27,8 +30,9 @@ trap 'rm -rf "$build_dir" "$proj"' EXIT
 # it. Build chatter goes to stderr, never into the transcript. The -buildid is
 # stamped unique per run because Windows Smart App Control blocks an unsigned
 # binary by content hash: an identical rebuild is blocked identically, so a
-# fresh id is what makes a retry meaningful.
-go build -o "$build_dir/flywheel"   -ldflags "-X main.version=$(git describe --tags --abbrev=0 2>/dev/null || echo dev) -buildid=demo$(date +%s%N)"   ./cmd/flywheel 1>&2
+# fresh id is what makes a retry meaningful. -buildvcs=false keeps a dirty
+# tree out of the version string (v0.88.0, not v0.88.0+dirty).
+go build -buildvcs=false -o "$build_dir/flywheel" -ldflags "-X main.version=$(git describe --tags --abbrev=0 2>/dev/null || echo dev) -buildid=demo$(date +%s%N)"   ./cmd/flywheel 1>&2
 if [ -f "$build_dir/flywheel.exe" ]; then
   fw="$build_dir/flywheel.exe"
 else
@@ -70,9 +74,11 @@ run_version() {
   "$fw" version
 }
 
+# --adapter claude names the default worker, so init skips detecting the
+# agents on PATH and its summary is the same on every host.
 run_init() {
-  say "flywheel init --dir demo"
-  "$fw" init --dir demo
+  say "flywheel init --dir demo --adapter claude"
+  "$fw" init --dir demo --adapter claude
 }
 
 run_log_state() {
@@ -204,6 +210,73 @@ EOF
   cd ..
 }
 
+# run_shell draws flywheel shell from a fixture ledger at a fixed clock: units
+# in every workshop, a worker that drove a browser (each step a ledger event)
+# and a desktop action the bridge refused. --frames with --now pins the clock
+# and the zone; the first frame is printed as the terminal draws it, ANSI
+# colour removed.
+run_shell() {
+  mkdir -p demo/.flywheel/briefs
+  cat > demo/.flywheel/events.jsonl <<'EOF'
+{"ts":"2026-12-16T09:00:00Z","task":"login-form","kind":"planned","brief":".flywheel/briefs/login-form.txt","owns":["site/login.html"]}
+{"ts":"2026-12-16T09:00:00Z","task":"api-docs","kind":"planned","brief":".flywheel/briefs/api-docs.txt","owns":["docs/api.md"]}
+{"ts":"2026-12-16T09:00:00Z","task":"retry-budget","kind":"planned","brief":".flywheel/briefs/retry-budget.txt","owns":["retry.go"]}
+{"ts":"2026-12-16T09:00:00Z","task":"theme-tokens","kind":"planned","brief":".flywheel/briefs/theme-tokens.txt","owns":["site/theme.css"]}
+{"ts":"2026-12-16T09:02:00Z","task":"login-form","kind":"dispatched","attempt":"r1","model":"claude-haiku-5-5","adapter":"claude"}
+{"ts":"2026-12-16T09:02:05Z","task":"login-form","kind":"started","session":"w-login"}
+{"ts":"2026-12-16T09:03:00Z","task":"retry-budget","kind":"dispatched","attempt":"r1","model":"claude-haiku-5-5","adapter":"claude"}
+{"ts":"2026-12-16T09:03:05Z","task":"retry-budget","kind":"started","session":"w-retry"}
+{"ts":"2026-12-16T09:03:10Z","task":"theme-tokens","kind":"dispatched","attempt":"r1","model":"claude-haiku-5-5","adapter":"claude"}
+{"ts":"2026-12-16T09:10:00Z","task":"theme-tokens","kind":"finished","attempt":"r1","rc":0,"reason":"stop","steps":4,"cost":0.0031}
+{"ts":"2026-12-16T09:12:00Z","task":"theme-tokens","kind":"inspected","verdict":"pass","session":"i-1"}
+{"ts":"2026-12-16T09:13:00Z","task":"theme-tokens","kind":"landed","commit":"4f2a9c1"}
+{"ts":"2026-12-16T09:14:00Z","task":"retry-budget","kind":"finished","attempt":"r1","session":"w-retry","rc":0,"reason":"stop","steps":6,"cost":0.0042}
+{"ts":"2026-12-16T09:16:00Z","task":"login-form","kind":"browser","session":"w-login","rc":0,"note":"open http://localhost:8080/login"}
+{"ts":"2026-12-16T09:16:04Z","task":"login-form","kind":"browser","session":"w-login","rc":0,"note":"snapshot"}
+{"ts":"2026-12-16T09:16:09Z","task":"login-form","kind":"browser","session":"w-login","rc":0,"note":"type e4 (16 characters)"}
+{"ts":"2026-12-16T09:16:12Z","task":"login-form","kind":"browser","session":"w-login","rc":0,"note":"click e6"}
+{"ts":"2026-12-16T09:16:15Z","task":"login-form","kind":"browser","session":"w-login","rc":0,"note":"screenshot login.png"}
+{"ts":"2026-12-16T09:17:00Z","task":"login-form","kind":"desktop","session":"w-login","rc":0,"note":"windows"}
+{"ts":"2026-12-16T09:17:03Z","task":"login-form","kind":"desktop","session":"w-login","rc":6,"reason":"a browser has the keyboard","note":"keys (5 characters)"}
+EOF
+  say "flywheel shell --dir demo --frames --width 120 --height 30 --now 2026-12-16T09:30:00Z"
+  "$fw" shell --dir demo --frames --width 120 --height 30 --now 2026-12-16T09:30:00Z |
+    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s)[0].frame.replace(/\x1b\[[0-9;]*m/g,"")+"\n"))'
+}
+
+# run_tools drives a real headless browser for a unit whose brief grants
+# tools: browser: open a page, read its accessibility tree, type into a field,
+# have a password field refused, click. Every step is a browser ledger event.
+# The same unit has no tools: desktop line, so the desktop bridge refuses it.
+run_tools() {
+  mkdir -p demo/.flywheel/briefs
+  cd demo
+  cat > .flywheel/briefs/signup.txt <<'EOF'
+owns: site/
+tools: browser
+gate: test -d site
+
+# signup
+Check the sign-up form.
+EOF
+  say "flywheel log --task signup --kind planned --brief .flywheel/briefs/signup.txt"
+  "$fw" log --task signup --kind planned --brief .flywheel/briefs/signup.txt
+  local page='data:text/html,<h1>Sign up</h1><input aria-label=Email><input type=password aria-label=Password><button>Save</button>'
+  say "flywheel browser open '$page' --task signup"
+  "$fw" browser open "$page" --task signup 2>&1
+  say "flywheel browser snapshot --task signup"
+  "$fw" browser snapshot --task signup 2>&1
+  say "flywheel browser type e4 demo@example.com --task signup"
+  "$fw" browser type e4 demo@example.com --task signup 2>&1
+  say "flywheel browser type e5 hunter2 --task signup"
+  "$fw" browser type e5 hunter2 --task signup 2>&1 || echo "(exit $?)"
+  say "flywheel browser click e6 --task signup"
+  "$fw" browser click e6 --task signup 2>&1
+  say "flywheel desktop windows --task signup"
+  "$fw" desktop windows --task signup 2>&1 || echo "(exit $?)"
+  cd ..
+}
+
 {
   cd "$proj"
   case "$part" in
@@ -220,5 +293,11 @@ EOF
   esac
   case "$part" in
     all|stats) run_stats ;;
+  esac
+  case "$part" in
+    all|shell) run_shell ;;
+  esac
+  case "$part" in
+    tools) run_tools ;;
   esac
 } | mask

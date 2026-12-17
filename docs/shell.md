@@ -5,6 +5,10 @@ browser and the desktop by themselves. Every browser and desktop action is a led
 Epic [#964](https://github.com/suzworx/flywheel/issues/964). Standard library only: no cgo, no
 server, no open port.
 
+![flywheel shell at 120 columns: Workshops and Units on the left, the Log in the middle, Browser and Desktop on the right](assets/demo-shell.svg)
+
+Rendered by `bash scripts/screenshots.sh shell` from a fixture ledger with `flywheel shell --frames --now`.
+
 ## flywheel shell
 
 ```
@@ -64,6 +68,8 @@ stay stable while a session changes the page. `type` refuses password, one-time-
 fields. `eval` returns the result as JSON.
 
 Mode A (the user's real browser, lent tabs only): see [lent tabs](#lent-tabs).
+
+![flywheel browser in a real headless Chrome: open, snapshot with refs, type, a refused password field, click; the desktop bridge refuses a unit without tools: desktop](assets/demo-tools.svg)
 
 ## flywheel desktop
 

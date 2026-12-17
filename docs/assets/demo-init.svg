@@ -1,20 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="544" height="292" viewBox="0 0 544 292" role="img" aria-label="flywheel init">
-  <rect x="0" y="0" width="544" height="292" rx="12" fill="#0d1117"/>
-  <rect x="0" y="0" width="544" height="36" fill="#0d1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1275" height="452" viewBox="0 0 1275 452" role="img" aria-label="flywheel init">
+  <rect x="0" y="0" width="1275" height="452" rx="12" fill="#0d1117"/>
+  <rect x="0" y="0" width="1275" height="36" fill="#0d1117"/>
   <circle cx="26" cy="18" r="6" fill="#ff5f57"/>
   <circle cx="48" cy="18" r="6" fill="#febc2e"/>
   <circle cx="70" cy="18" r="6" fill="#28c840"/>
-  <text x="272" y="22" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#8b949e">flywheel init</text>
+  <text x="637.5" y="22" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#8b949e">flywheel init</text>
+  <rect x="17" y="52" width="157.2" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="69" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="52" width="157.20000000000002" height="14" rx="3" fill="#161b22"/>
     <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel version</tspan>
   </text>
   <text x="20" y="89" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <tspan xml:space="preserve">flywheel v0.11.0</tspan>
+    <tspan xml:space="preserve">flywheel v0.88.0</tspan>
   </text>
+  <rect x="17" y="92" width="367.2" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="109" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="92" width="224.4" height="14" rx="3" fill="#161b22"/>
-    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel init --dir demo</tspan>
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel init --dir demo --adapter claude</tspan>
   </text>
   <text x="20" y="129" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
     <tspan xml:space="preserve">added: flywheel.md</tspan>
@@ -38,6 +38,30 @@
     <tspan xml:space="preserve">added: .flywheel/briefs/</tspan>
   </text>
   <text x="20" y="269" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve"></tspan>
+  </text>
+  <text x="20" y="289" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">factory: ~/demo</tspan>
+  </text>
+  <text x="20" y="309" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  workers: default (claude claude-sonnet-5, max_parallel 4)</tspan>
+  </text>
+  <text x="20" y="329" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  limits: per_host none · budget none · tokens none · breaker none · rate none</tspan>
+  </text>
+  <text x="20" y="349" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  audit: first-article gate off</tspan>
+  </text>
+  <text x="20" y="369" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  enforcement: agent hooks missing — flywheel init --hooks · git hooks: missing — flywheel init --git-hooks · CI audit missing — flywheel init --ci</tspan>
+  </text>
+  <text x="20" y="389" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  view: flywheel (the live floor) · flywheel watch · flywheel next</tspan>
+  </text>
+  <text x="20" y="409" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  agents: not detected (--adapter claude); worker default uses claude (claude-sonnet-5)</tspan>
+  </text>
+  <text x="20" y="429" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
     <tspan xml:space="preserve">next: flywheel log --task &lt;id&gt; --kind planned --brief &lt;path&gt;</tspan>
   </text>
 </svg>

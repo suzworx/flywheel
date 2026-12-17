@@ -30,9 +30,10 @@ implements; `flywheel help <command>` prints any command's flags.
 
 ## See it
 
-Real transcripts, rendered from actual CLI output.
+Real transcripts, rendered from actual CLI output by `bash scripts/screenshots.sh` (clocks pinned,
+paths masked, so a rerun changes a picture only when the CLI's output changed).
 
-*`flywheel init` scaffolds `flywheel.md` plus the `.flywheel/` state files.*
+*`flywheel init` scaffolds `flywheel.md` plus the `.flywheel/` state files, then summarises the factory it set up.*
 
 ![flywheel init scaffolds a project](assets/demo-init.svg)
 
@@ -53,6 +54,14 @@ git still works.*
 *Real output: the factory floor at a fixed instant, showing landed, running, finished-awaiting-inspection, capped and planned units.*
 
 ![flywheel factory: the floor at a glance](assets/demo-factory.svg)
+
+*`flywheel shell`, one terminal workspace: workshops, units in flight, the live ledger ending in a "needs you" prompt, and the browser and desktop actions agents took, each a ledger event. Rendered headlessly with `--frames --now` from a fixture ledger.*
+
+![flywheel shell: workshops, units, log, browser and desktop panes](assets/demo-shell.svg)
+
+*Real output: `flywheel browser` drives a headless Chrome for a unit whose brief grants `tools: browser`, refuses to type a password, and the desktop bridge refuses a unit without `tools: desktop` (exit 6).*
+
+![flywheel browser and desktop: every step a ledger event, behind the tools gate](assets/demo-tools.svg)
 
 ## Dispatch, watch and wait
 
