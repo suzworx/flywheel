@@ -1271,6 +1271,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   `run` and `amended` take) and then `.flywheel/feedback.lock` (the lock learning writers take;
   always in that order), so two concurrent landings of one task can never both pass the
   already-landed check, and no learning can change the task's signals mid-decision.
+  Untracked files in the integration checkout are ignored unless the landing would overwrite them (`land --merge` then refuses, rule `land`, naming them).
 
 ### `land_corrected`
 - Written by: the CLI only, via `flywheel land <task> --correct <sha> --reason TEXT --session S`

@@ -124,14 +124,31 @@ func LandMerge(task string, o LandMergeOptions) (LandMergeResult, error) {
 	if err := checkTaskWorktree(o.Dir, workdir, branch); err != nil {
 		return LandMergeResult{}, &RuleRefusal{Rule: "land", Fix: err.Error()}
 	}
-	for _, wd := range []string{workdir, o.Dir} {
-		dirty, err := dirtyPaths(wd)
-		if err != nil {
-			return LandMergeResult{}, err
-		}
-		if len(dirty) > 0 {
-			return LandMergeResult{}, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("%s has uncommitted changes in %s: commit them in %s first", wd, strings.Join(dirty, ", "), wd)}
-		}
+	// The unit's worktree refuses any change, untracked files included: its
+	// uncommitted worker output must not be left behind.
+	dirty, err := dirtyPaths(workdir)
+	if err != nil {
+		return LandMergeResult{}, err
+	}
+	if len(dirty) > 0 {
+		return LandMergeResult{}, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("%s has uncommitted changes in %s: commit them in %s first", workdir, strings.Join(dirty, ", "), workdir)}
+	}
+	// The integration checkout refuses tracked changes only: its untracked
+	// files are in no commit, so they block the landing only where it would
+	// overwrite them.
+	tracked, err := trackedDirtyPaths(o.Dir)
+	if err != nil {
+		return LandMergeResult{}, err
+	}
+	if len(tracked) > 0 {
+		return LandMergeResult{}, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("%s has uncommitted changes in %s: commit them in %s first", o.Dir, strings.Join(tracked, ", "), o.Dir)}
+	}
+	overwritten, err := untrackedOverlap(o.Dir, onto, branch)
+	if err != nil {
+		return LandMergeResult{}, err
+	}
+	if len(overwritten) > 0 {
+		return LandMergeResult{}, &RuleRefusal{Rule: "land", Fix: fmt.Sprintf("the landing would overwrite untracked files in %s: %s: move them aside or commit them in %s first, then land again", o.Dir, strings.Join(overwritten, ", "), o.Dir)}
 	}
 	if current, err := currentBranch(o.Dir); err != nil {
 		return LandMergeResult{}, fmt.Errorf("check current branch in %s: %w", o.Dir, err)
@@ -345,7 +362,43 @@ func landGit(wd string, args ...string) (string, error) {
 // dirtyPaths returns the uncommitted paths in wd (git status --porcelain
 // -z, untracked included), leaving out .flywheel/ and flywheel.md.
 func dirtyPaths(wd string) ([]string, error) {
-	out, err := exec.Command("git", "-C", wd, "status", "--porcelain", "-z", "--untracked-files=all").Output()
+	return statusPaths(wd, "--untracked-files=all")
+}
+
+// trackedDirtyPaths is dirtyPaths without the untracked files: the modified,
+// staged, deleted, renamed and conflicted paths of wd.
+func trackedDirtyPaths(wd string) ([]string, error) {
+	return statusPaths(wd, "--untracked-files=no")
+}
+
+// untrackedOverlap returns the untracked files in wd that the landing of
+// branch onto onto would add or change: git would overwrite them.
+func untrackedOverlap(wd, onto, branch string) ([]string, error) {
+	changed, err := landGit(wd, "diff", "-z", "--name-only", onto, branch)
+	if err != nil {
+		return nil, fmt.Errorf("git diff %s %s in %s: %w: %s", onto, branch, wd, err, strings.TrimSpace(changed))
+	}
+	landed := map[string]bool{}
+	for _, p := range strings.Split(changed, "\x00") {
+		landed[p] = true
+	}
+	untracked, err := landGit(wd, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, fmt.Errorf("git ls-files in %s: %w: %s", wd, err, strings.TrimSpace(untracked))
+	}
+	var overlap []string
+	for _, p := range strings.Split(untracked, "\x00") {
+		if p != "" && landed[p] {
+			overlap = append(overlap, p)
+		}
+	}
+	return overlap, nil
+}
+
+// statusPaths runs git status --porcelain -z with the untracked-files flag
+// untracked and returns the paths, leaving out .flywheel/ and flywheel.md.
+func statusPaths(wd, untracked string) ([]string, error) {
+	out, err := exec.Command("git", "-C", wd, "status", "--porcelain", "-z", untracked).Output()
 	if err != nil {
 		return nil, fmt.Errorf("git status in %s: %w", wd, err)
 	}
