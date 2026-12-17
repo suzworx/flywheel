@@ -1,10 +1,10 @@
 # flywheel desktop
 
 A desktop window over a flywheel factory: the harness as a conversational agent-app instead of a
-terminal. One sidebar of units, a main pane where each unit reads like a conversation (the lead's
-plan, each worker's turns, the gates, the verdict), and a composer at the bottom to plan, dispatch,
-judge and land work. You describe work in plain words; the app's lead plans units, and you approve,
-dispatch and land them with buttons. `flywheel shell` covers the terminal.
+terminal. A sidebar of units, a main pane where each unit reads like a conversation (the lead's
+plan, each worker's turns, the checks, the verdict), and a composer at the bottom to plan, dispatch,
+judge and land work. You describe work in plain words; the app's lead proposes units, and you
+approve, dispatch and land them with buttons. `flywheel shell` covers the terminal.
 
 It is built with Wails v3 as its own Go module under `desktop/`, so the CLI stays standard library
 only. The binary is `flywheel-desktop`.
@@ -13,7 +13,8 @@ only. The binary is `flywheel-desktop`.
 
 The app builds from `desktop/`. It needs Go (the module targets Go 1.27) and the Wails v3
 dependency, which `go build` fetches. Wails uses the operating system's webview, so each OS has its
-own prerequisite.
+own prerequisite. The flywheel CLI is built alongside it; the app finds it next to
+`flywheel-desktop`, else on PATH, and `--flywheel` (or `FLYWHEEL_BIN`) sets it explicitly.
 
 ### Windows
 
@@ -33,8 +34,8 @@ hidden, so nothing flashes over the window.
 
 ### macOS
 
-The webview is WKWebView. Wails needs cgo, so install the Xcode command line tools first. The build
-is the same, with `-s -w` as the linker flags and no `.exe`:
+The webview is WKWebView. Wails needs cgo, so install the Xcode command line tools first. Build and
+run the same way, with `-s -w` as the linker flags and no `.exe`:
 
 ```sh
 mkdir -p dist
@@ -44,6 +45,11 @@ cd ..
 go build -o dist/flywheel ./cmd/flywheel
 ./dist/flywheel-desktop [DIR]
 ```
+
+To ship it, `scripts/package-macos.sh VERSION OUTDIR` builds `flywheel.app` (a universal arm64 +
+x86_64 bundle with the flywheel CLI beside the window binary) and a
+`flywheel-desktop-VERSION-macos-universal.dmg`. The app is ad-hoc signed, not notarised, so the
+first launch needs right-click > Open.
 
 ### Linux
 
@@ -60,56 +66,73 @@ go build -o dist/flywheel ./cmd/flywheel
 ./dist/flywheel-desktop [DIR]
 ```
 
-`DIR` is the project to open (default `.`, or `--dir`); the window shows its `.flywheel` ledger.
-The flywheel binary the app runs commands through is found next to `flywheel-desktop`, else on PATH;
-`--flywheel` (or `FLYWHEEL_BIN`) sets it explicitly. If `DIR` has no `.flywheel` ledger, the app
-warns and opens anyway, with commands failing until one exists.
+`DIR` is an optional project directory (or `--dir`); without it the window opens the last project
+you had open. On macOS and Linux, a window launched from Finder, the Start menu or a `.desktop`
+file (rather than a terminal) reads the login shell's PATH first, so `flywheel`, `git`, `opencode`,
+`claude` and the other agent CLIs installed by Homebrew, Go or npm are found.
 
-## The three views
+## Open a project
+
+With no project open the window shows **Open a project**: a button that opens the system folder
+picker, your recent projects, and the hint that a project is a git repository with a `.flywheel`
+ledger (run `flywheel init` there to create one). Opening a project remembers it as the last
+project, so the app returns to it next launch. If a project has no `.flywheel` ledger yet, the
+window tells you and offers to re-check or open another.
+
+## The views
 
 ### Home
 
-The starting point, shown when no unit is selected. A composer asks "What should the factory
-build?"; you describe the work, the lead answers with one or more proposed units as cards, and you
-approve each one to plan it, then dispatch it. Below sit the factory's numbers at a glance —
-Planning, Build, QC and Delivered, each with its count and oldest wait, plus first-pass rate,
-rework, cost today and the worker lines. Every number links to The line at its workshop.
+The starting point. A composer asks "What should the factory build?"; you describe the work, the
+lead answers with one or more proposed units as cards, and you approve each one to plan it, then
+dispatch it. Below sit **Factory today** (Planning, Build, QC and Delivered, each opening its
+stage), a row of figures (first-pass yield, reworks per unit, spend, workers busy), **Needs you**
+cards for the units awaiting your judgment, and **Recently landed**.
 
 ### A unit conversation
 
-Selecting a unit in the sidebar opens its timeline as a conversation. The lead's message ("I
-planned …") carries the brief card — id, `owns:`, gate count — then, per attempt, the worker's
-turns stream in: its words, its thinking, and each tool call, ending in the gates (measured by
-flywheel, not claimed by the worker), the verdict, and the landing. A stepper across the top shows
-the unit's position through the workshops, with the takt clock when a goal is active. Buttons run
-the loop: Dispatch (a worker builds it in its own worktree), Validate (re-measure the gates),
-Accept, Send back (with a note), and Land (which asks first). A worker picker sits in the composer,
-next to a box to message the lead about the unit.
+Selecting a unit opens its timeline as a conversation. The lead's message carries the brief card —
+id, the files it owns, the number of checks — then each attempt's turns stream in: the worker's
+words, thinking and tool calls, ending in the checks (measured by flywheel, not claimed by the
+worker), the verdict and the landing. Attempts are labelled **Attempt 1**, then **Fix 1**, **Fix 2**
+for corrections. A stepper across the top shows the unit's position through the stages, with the
+cycle clock when a goal is active.
+
+When a worker finishes, the unit waits for your verdict: **Accept**, or **Send back with a note**.
+A send-back saves your note, and the next dispatch resumes the worker with it. If a check failed,
+Accept and Land are blocked and the window names the failing check; you can measure again or send
+back. A worker that never started shows its error and a **Dispatch again** button. Land asks for
+confirmation first. A worker picker sits in the composer, next to a box to message the lead about
+the unit.
 
 ### The line
 
-The floor at a glance. The workshops — Intake, Planning, Design ∥ Test design, Build, QC, Delivery
-— run on a 15-minute takt, each a card with its count, oldest wait, budget and the units in it.
-Above them, a takt ring (elapsed vs budget), the andon count (units that are failed, stalled or
-lost) and WIP (busy workers vs capacity). Below the path: the andon list, History, the off-the-path
-shops (Operate, Feedback, Marketing), the shops (Control room, Tool room), and the routes by size
-(Patch, Change, Feature, Incident).
+The floor at a glance. The stages — Intake, Planning, Design ∥ Test design, Build, QC, Delivery —
+run on a 15-minute cycle, each a card with its count, oldest wait, budget and the units in it.
+Opening a stage shows its **Stage view**: the units in it now, each with time in stage, worker, last
+tool call and checks. Above the path sit the cycle clock, the **Stopped** count (units that failed,
+stalled, went silent or ran over their stage budget) and **In progress**. Below: the Stopped list,
+the after-delivery shops (Operate, Feedback, Marketing), the shops (Control room, Tool room), and
+the routes by size (Patch, Change, Feature, Incident). A "What do these mean?" link explains the
+terms.
 
 ## Drilling in
 
 Each tool call in a conversation is a row; clicking it opens the tool's full input and output in
 monospace panes, copyable, and file edits show their +/− line counts with a "View diff" button.
-"View the changes" on a unit (its menu, its commit, or the landing) shows the unit's unified patch file
-by file. Gates expand to their command and evidence log; a timeline event expands to its raw ledger
+"View the changes" on a unit (its menu, its commit, or the landing) opens the diff viewer: a file
+list, the patch with changed words marked, Unified or Split layout, and the verdict bar at the
+bottom. Checks expand to their command and evidence log; a timeline event expands to its raw ledger
 line.
 
 ## History
 
-The sidebar groups every unit — Needs you, In flight, In review, Landed today, Earlier (collapsed
-by default, day by day) — and the search box filters them by id, status or model. The line's
-History section lists units by range (Today, 7 days, 30 days, All) with tiles for Planned, Built,
-Inspected, Landed, and Rejected or withdrawn. For one unit, the inspector's History tab lists every
-ledger event oldest first. Breadcrumbs and Back return you to where you came from.
+History is its own view in the sidebar. It lists every unit by day, filtered by range (Today, 7
+days, 30 days, All) and outcome (All, Landed, Open, Sent back, Rejected or withdrawn), with a
+search over titles, ids and models. Each row shows the unit, its outcome, attempt count, model, cost
+and last update. The sidebar itself groups units — Needs you, In flight, Sent back, Landed today,
+and Earlier (collapsed, day by day). For one unit, the inspector's History tab lists every ledger
+event oldest first. Breadcrumbs and Back return you to where you came from.
 
 ## Keyboard shortcuts
 
@@ -119,20 +142,21 @@ ledger event oldest first. Breadcrumbs and Back return you to where you came fro
 | `Ctrl+N` / `Cmd+N` | new work — Home, with the composer focused |
 | `Ctrl+Shift+P` / `Cmd+Shift+P` | the palette in Advanced mode: a raw `flywheel` command (`>`) |
 | `Alt+Left` | back |
-| `/` | focus the unit search |
-| `Esc` | close the palette, then a menu, then the inspector (narrow windows), then back |
-| `Up` / `Down` | move through a list (sidebar, history, menu, andon) |
+| `/` | open the command palette |
+| `Home` / `End` | scroll the conversation to the top / latest |
+| `Esc` | close the palette, then a menu, then the glossary, then the inspector (narrow windows), then back |
+| `Up` / `Down` | move through a list (sidebar, history, menu, stages, Needs you) |
 | `Enter` | send the composer (`Shift+Enter` inserts a newline) |
 | `Left` / `Right` | switch inspector tabs, with the tab bar focused |
 
 In the palette, `Up`/`Down` move through the results and `Enter` runs the selection; type `>` first
-to run a raw flywheel command.
+to run a raw flywheel command. The Search button in the sidebar opens the same palette.
 
 ## It reads and acts through the CLI
 
 The window reads the ledger only through the flywheel CLI's `--json` output (`state`, `explain`,
 `cost`, `config show`, `factory`) and acts only by running flywheel commands (`run`, `validate`,
 `inspect`, `land`, `log`), so every action stays a ledger event and the window never disagrees with
-the CLI. It never imports the flywheel internals and never writes the ledger itself; the one file it
-reads directly is a worker's run stream (`.flywheel/runs/<task>.<attempt>.jsonl`), read-only, for
-live turns. See [the design doc](design/desktop-app.md) for the reasoning.
+the CLI. It never imports the flywheel internals and never writes the ledger itself; the one ledger
+file it reads directly is a worker's run stream (`.flywheel/runs/<task>.<attempt>.jsonl`), read-only,
+for live turns. See [the design doc](design/desktop-app.md) for the reasoning.
