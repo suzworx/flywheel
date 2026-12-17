@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // maxRecent is how many recent projects settings.json keeps.
@@ -26,8 +27,10 @@ type ProjectInfo struct {
 // Settings is what the app remembers between launches, in
 // os.UserConfigDir()/flywheel-desktop/settings.json.
 type Settings struct {
-	Last   string   `json:"last"`
-	Recent []string `json:"recent"`
+	Last            string    `json:"last"`
+	Recent          []string  `json:"recent"`
+	UpdateChecks    *bool     `json:"updateChecks"`    // nil means checks are on
+	LastUpdateCheck time.Time `json:"lastUpdateCheck"` // when the last update check ran
 }
 
 // SettingsDir is os.UserConfigDir()/flywheel-desktop, "" when there is no config dir.

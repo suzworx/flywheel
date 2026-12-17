@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,7 +19,12 @@ import (
 //go:embed all:frontend
 var frontend embed.FS
 
+// version is the build's version, "dev" unless set with -ldflags "-X main.version=VERSION".
+var version = "dev"
+
 func main() {
+	cleanupOldExes()
+
 	dir := flag.String("dir", "", "the project directory whose .flywheel ledger the window shows (default: the last project)")
 	bin := flag.String("flywheel", os.Getenv("FLYWHEEL_BIN"), "the flywheel binary commands run through (default: next to this program, else on PATH)")
 	flag.Parse()
@@ -90,5 +96,18 @@ func main() {
 	}
 	if err := app.Run(); err != nil {
 		log.Fatalf("flywheel-desktop: %v", err)
+	}
+}
+
+// cleanupOldExes deletes leftover <name>.old backups next to this executable, left by a
+// self-update that did not restart cleanly. Best effort: any error is ignored.
+func cleanupOldExes() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	matches, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), "*.old"))
+	for _, m := range matches {
+		_ = os.Remove(m)
 	}
 }
