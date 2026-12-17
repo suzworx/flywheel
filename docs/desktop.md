@@ -20,10 +20,12 @@ own prerequisite.
 The webview is WebView2, preinstalled on Windows 11. Build and run:
 
 ```sh
+mkdir -p dist
 cd desktop
 CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -s -w" -o ../dist/flywheel-desktop.exe .
-go build -o ../dist/flywheel.exe ../cmd/flywheel
-../dist/flywheel-desktop.exe [DIR]
+cd ..
+go build -o dist/flywheel.exe ./cmd/flywheel
+./dist/flywheel-desktop.exe [DIR]
 ```
 
 `-H windowsgui` drops the console window; the CLI children the app starts run with their console
@@ -35,10 +37,12 @@ The webview is WKWebView. Wails needs cgo, so install the Xcode command line too
 is the same, with `-s -w` as the linker flags and no `.exe`:
 
 ```sh
+mkdir -p dist
 cd desktop
 CGO_ENABLED=1 go build -tags production -ldflags "-s -w" -o ../dist/flywheel-desktop .
-go build -o ../dist/flywheel ../cmd/flywheel
-../dist/flywheel-desktop [DIR]
+cd ..
+go build -o dist/flywheel ./cmd/flywheel
+./dist/flywheel-desktop [DIR]
 ```
 
 ### Linux
@@ -48,10 +52,12 @@ packages:
 
 ```sh
 sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+mkdir -p dist
 cd desktop
 CGO_ENABLED=1 go build -tags production -ldflags "-s -w" -o ../dist/flywheel-desktop .
-go build -o ../dist/flywheel ../cmd/flywheel
-../dist/flywheel-desktop [DIR]
+cd ..
+go build -o dist/flywheel ./cmd/flywheel
+./dist/flywheel-desktop [DIR]
 ```
 
 `DIR` is the project to open (default `.`, or `--dir`); the window shows its `.flywheel` ledger.
@@ -93,7 +99,7 @@ shops (Operate, Feedback, Marketing), the shops (Control room, Tool room), and t
 
 Each tool call in a conversation is a row; clicking it opens the tool's full input and output in
 monospace panes, copyable, and file edits show their +/− line counts with a "View diff" button.
-"View the changes" on a unit (its menu, a gate, or the landing) shows the unit's unified patch file
+"View the changes" on a unit (its menu, its commit, or the landing) shows the unit's unified patch file
 by file. Gates expand to their command and evidence log; a timeline event expands to its raw ledger
 line.
 
