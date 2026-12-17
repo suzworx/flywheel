@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.89.0](https://github.com/suzworx/flywheel/compare/v0.88.4...v0.89.0) (2026-12-17)
+
+
+### Features
+
+* flywheel desktop, a conversational window over the flywheel harness ([#1037](https://github.com/suzworx/flywheel/issues/1037)) ([a762ab9](https://github.com/suzworx/flywheel/commit/a762ab90803aac58ea84ce3cfae082fa13c9412b))
+
+
+### Bug Fixes
+
+* the main-checkout owns attribution fails closed without a readable run file ([#1054](https://github.com/suzworx/flywheel/issues/1054)) ([06e7ecb](https://github.com/suzworx/flywheel/commit/06e7ecbf2f077b142f101faf4792cb69faa6e898))
+
 ## [0.88.4](https://github.com/suzworx/flywheel/compare/v0.88.3...v0.88.4) (2026-12-17)
 
 
