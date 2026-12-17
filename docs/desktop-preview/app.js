@@ -515,7 +515,9 @@
       line.append(h("span", { class: "grow ell", title: String(u.error || "") }, u.error || "The update failed"));
       line.append(h("button", { class: "btn sm pri", type: "button", onclick: () => checkForUpdate() }, "Try again"));
     } else {
-      line.append(h("span", { class: "grow ell" }, "Version " + u.latest + " is available"));
+      // the version on its own line, the actions under it: the sidebar is too narrow for both
+      box.append(h("div", { class: "upnotice-line" }, h("span", { class: "grow ell", title: "Version " + u.latest + " is available" }, "Version " + u.latest + " is available")));
+      line.classList.add("upnotice-acts");
       if (u.notes) line.append(h("button", { class: "linkbtn", type: "button", "aria-expanded": String(S.updateNotesOpen), onclick: () => { S.updateNotesOpen = !S.updateNotesOpen; drawSidebar(); } }, "What's new"));
       line.append(updateButton(u));
     }
