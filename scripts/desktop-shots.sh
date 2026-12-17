@@ -2,7 +2,9 @@
 # desktop-shots.sh regenerates the flywheel desktop screenshots under docs/assets/
 # (desktop-<view>.png) from the window's own preview: desktop/frontend opened in
 # headless Chrome with no Wails runtime, so mock.js serves its sample factory.
-# ?shot hides the "Preview data" banner; the hash deep-links a view.
+# ?shot hides the "Preview data" banner; the hash deep-links a view; a *-dark view
+# renders with the dark colour scheme. The preview's clock is the real one, so the
+# times in the pictures change on every run.
 #
 #   bash scripts/desktop-shots.sh            # every view below
 #   bash scripts/desktop-shots.sh home line  # only these
@@ -33,6 +35,12 @@ target() {
     history) echo "?shot#history/30d" ;;
     diff) echo "?shot#diff/claim-effort" ;;
     open) echo "?shot&noproject" ;;
+    stage) echo "?shot#stage/QC" ;;
+    live) echo "?shot#unit/long-guide" ;;
+    fix) echo "?shot#unit/opencode-v2-argv" ;;
+    failed) echo "?shot#unit/desktop-service" ;;
+    home-dark) echo "?shot" ;;
+    unit-dark) echo "?shot#unit/claim-effort" ;;
     *) echo "desktop-shots.sh: unknown view $1" >&2; return 2 ;;
   esac
 }
@@ -41,13 +49,15 @@ page="$root/desktop/frontend/index.html"
 if command -v cygpath >/dev/null 2>&1; then page="/$(cygpath -m "$page")"; fi
 
 views=("$@")
-[ ${#views[@]} -gt 0 ] || views=(home unit line history diff open)
+[ ${#views[@]} -gt 0 ] || views=(home unit line history diff open stage live fix failed home-dark unit-dark)
 for v in "${views[@]}"; do
   q="$(target "$v")"
   out="$root/docs/assets/desktop-$v.png"
   shot="$out"
   if command -v cygpath >/dev/null 2>&1; then shot="$(cygpath -w "$out")"; fi
-  "$browser" --headless=new --disable-gpu --hide-scrollbars --no-first-run \
+  dark=""
+  case "$v" in *-dark) dark="--force-dark-mode" ;; esac
+  "$browser" --headless=new $dark --disable-gpu --hide-scrollbars --no-first-run \
     --window-size=1440,900 --force-device-scale-factor=1 --virtual-time-budget=6000 \
     --allow-file-access-from-files --screenshot="$shot" "file://$page$q" 2>/dev/null
   echo "wrote docs/assets/desktop-$v.png"

@@ -23,7 +23,7 @@ See it run: the [live demo](https://suzworx.github.io/flywheel/demo.html) replay
 
 ![flywheel shell: workshops, units in flight, the live ledger, and the browser and desktop actions agents took](docs/assets/demo-shell.svg)
 
-Prefer a window? **flywheel desktop** is the same harness as a conversational app for Windows, macOS and Linux: describe the work, the lead proposes units, you approve, dispatch, accept or send back, and land with buttons, while each worker's turns stream in like a chat. It reads and acts only through the flywheel CLI, so every click is a ledger event. [Click through the preview](https://suzworx.github.io/flywheel/desktop-preview/) (sample data, in the browser) or read the [desktop guide](docs/desktop.md).
+Prefer a window? **flywheel desktop** is the same harness as a conversational app for Windows, macOS and Linux: describe the work, the lead proposes units, you approve, dispatch, accept or send back, and land with buttons, while each worker's turns stream in like a chat. It reads and acts only through the flywheel CLI, so every click is a ledger event. [Click through the preview](https://suzworx.github.io/flywheel/desktop-preview/) (sample data, in the browser) or read the [desktop guide](docs/desktop.md); [every desktop screen](https://suzworx.github.io/flywheel/screens.html#desktop) is on the Screens page.
 
 ![flywheel desktop: a unit as a conversation, its checks measured by flywheel, and the verdict panel with Accept and Send back](docs/assets/desktop-unit.png)
 

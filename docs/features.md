@@ -76,7 +76,7 @@ worker's turns and tool calls, the checks flywheel measured, the verdict), and b
 decision. It reads only the CLI's `--json` output and acts only by running flywheel commands, so a
 click is a ledger event like any other. The [desktop guide](desktop.md) covers install, including
 the macOS dmg; the [preview](desktop-preview/) runs the same window in a browser on sample data.
-`bash scripts/desktop-shots.sh` regenerates these pictures from that preview.
+`bash scripts/desktop-shots.sh` regenerates these pictures from that preview, and [Screens](screens.html#desktop) shows every desktop screen, dark theme included.
 
 ![flywheel desktop Home: the composer, Factory today, Needs you and the sidebar](assets/desktop-home.png)
 
