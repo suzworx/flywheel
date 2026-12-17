@@ -405,7 +405,7 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 	}
 	r, err := a.Act("dispatch", "demo", "haiku")
 	a.async.Wait()
-	if err != nil || r.Output != "started" || strings.Join(r.Argv, " ") != "flywheel run demo --worker haiku --worktree --session desktop" {
+	if err != nil || r.Output != "started" || strings.Join(r.Argv, " ") != "flywheel run demo --worktree --worker haiku --session desktop" {
 		t.Errorf("dispatch = %+v, %v", r, err)
 	}
 	for _, bad := range [][3]string{{"nope", "demo", ""}, {"accept", "../x", ""}, {"sendBack", "demo", " "}, {"dispatch", "demo", "a b"}} {
@@ -435,5 +435,32 @@ func TestToolIOIsCapped(t *testing.T) {
 	tr := b.turns[0]
 	if !tr.Truncated || len(tr.Output) > ioCap || !strings.HasPrefix(big, tr.Output) || !utf8.ValidString(tr.Output) {
 		t.Errorf("output of %d bytes, truncated %v: want at most %d valid bytes", len(tr.Output), tr.Truncated, ioCap)
+	}
+}
+
+func TestSendBackThenDispatchResumesWithTheNote(t *testing.T) {
+	t.Parallel()
+	dir := ledgerDir(t)
+	state := `{"tasks":[{"id":"demo","status":"needs-correction","verdict":"rework","session":"ses_1"},{"id":"fresh","status":"needs-correction","verdict":"rework"}]}`
+	a := NewApp(dir, fakeFlywheel(t, map[string]string{"state": state}), time.Now)
+	if _, err := a.Act("sendBack", "demo", "rename the flag"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".flywheel", "briefs", "demo.delta.txt"))
+	if err != nil || !strings.Contains(string(b), "rename the flag") || !strings.Contains(string(b), ".flywheel/briefs/demo.txt") {
+		t.Fatalf("delta = %q, %v", b, err)
+	}
+	r, err := a.Act("dispatch", "demo", "")
+	a.async.Wait()
+	if err != nil || strings.Join(r.Argv, " ") != "flywheel run demo --resume --delta .flywheel/briefs/demo.delta.txt --session desktop" {
+		t.Errorf("dispatch with a session = %+v, %v", r, err)
+	}
+	if _, err := a.Act("sendBack", "fresh", "start again"); err != nil {
+		t.Fatal(err)
+	}
+	r, err = a.Act("dispatch", "fresh", "deepseek")
+	a.async.Wait()
+	if err != nil || strings.Join(r.Argv, " ") != "flywheel run fresh --delta .flywheel/briefs/fresh.delta.txt --worktree --worker deepseek --session desktop" {
+		t.Errorf("dispatch without a session = %+v, %v", r, err)
 	}
 }

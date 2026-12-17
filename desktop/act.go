@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -41,14 +42,17 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 	defer a.invalidate()
 	switch action {
 	case "dispatch":
-		args := []string{"run", id}
+		args := []string{"run", id, "--worktree"}
+		if c, ok := a.correctionArgs(id); ok {
+			args = c
+		}
 		if arg != "" {
 			if err := checkID("worker", arg); err != nil {
 				return Result{}, err
 			}
 			args = append(args, "--worker", arg)
 		}
-		args = append(args, "--worktree", "--session", desktopSession)
+		args = append(args, "--session", desktopSession)
 		return a.start(args)
 	case "validate":
 		return a.do(time.Hour, "validate", id)
@@ -57,6 +61,9 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 	case "sendBack":
 		if strings.TrimSpace(arg) == "" {
 			return Result{}, errors.New("send back needs a note saying what to fix")
+		}
+		if err := a.writeCorrection(id, arg); err != nil {
+			return Result{}, err
 		}
 		return a.do(10*time.Minute, "inspect", id, "--verdict", "rework", "--note", arg, "--session", desktopSession)
 	case "land":
@@ -113,21 +120,82 @@ func (a *App) Approve(id, body string) (Result, error) {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
-	tmp, err := os.CreateTemp(dir, "."+id+".*.tmp")
+	if err := writeFileAtomic(path, body); err != nil {
+		return Result{}, err
+	}
+	defer a.invalidate()
+	rel := filepath.ToSlash(filepath.Join(".flywheel", "briefs", id+".txt"))
+	return a.do(2*time.Minute, "log", "--task", id, "--kind", "planned", "--brief", rel, "--session", desktopSession)
+}
+
+// writeFileAtomic writes body to path through a temp file and a rename.
+func writeFileAtomic(path, body string) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
 	if err != nil {
-		return Result{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 	_, werr := tmp.WriteString(body)
 	cerr := tmp.Close()
 	if werr != nil || cerr != nil {
 		os.Remove(tmp.Name())
-		return Result{}, fmt.Errorf("write %s: %w", path, errors.Join(werr, cerr))
+		return fmt.Errorf("write %s: %w", path, errors.Join(werr, cerr))
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		os.Remove(tmp.Name())
-		return Result{}, fmt.Errorf("write %s: %w", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
-	defer a.invalidate()
-	rel := filepath.ToSlash(filepath.Join(".flywheel", "briefs", id+".txt"))
-	return a.do(2*time.Minute, "log", "--task", id, "--kind", "planned", "--brief", rel, "--session", desktopSession)
+	return nil
+}
+
+// deltaPath is the unit's default correction delta, the file `flywheel run
+// --resume` sends when no --delta is given.
+func (a *App) deltaPath(id string) (abs, rel string) {
+	rel = filepath.ToSlash(filepath.Join(".flywheel", "briefs", id+".delta.txt"))
+	return filepath.Join(a.dir, filepath.FromSlash(rel)), rel
+}
+
+// writeCorrection records a send-back note as the unit's correction delta, so
+// the next dispatch carries it to the worker instead of re-sending the brief.
+func (a *App) writeCorrection(id, note string) error {
+	abs, _ := a.deltaPath(id)
+	body := "Correction from the owner (the unit was sent back):\n\n" + strings.TrimSpace(note) +
+		"\n\nThe brief .flywheel/briefs/" + id + ".txt still applies; change only what this correction asks.\n"
+	return writeFileAtomic(abs, body)
+}
+
+// correctionArgs is the flywheel run argv for a unit sent back with a pending
+// correction: a resume of the worker's session with the delta when it has one,
+// else a fresh session in a worktree whose prompt is the delta. ok is false
+// when the unit has no pending correction.
+func (a *App) correctionArgs(id string) (args []string, ok bool) {
+	abs, rel := a.deltaPath(id)
+	if _, err := os.Stat(abs); err != nil {
+		return nil, false
+	}
+	raw, err := a.cached(minPoll, "state", "--json")
+	if err != nil {
+		return nil, false
+	}
+	var st struct {
+		Tasks []struct {
+			ID, Verdict, Session string
+		} `json:"tasks"`
+	}
+	if json.Unmarshal(raw, &st) != nil {
+		return nil, false
+	}
+	for _, t := range st.Tasks {
+		if t.ID != id || t.Verdict != "rework" {
+			continue
+		}
+		if t.Session != "" {
+			return []string{"run", id, "--resume", "--delta", rel}, true
+		}
+		return []string{"run", id, "--delta", rel, "--worktree"}, true
+	}
+	return nil, false
 }
