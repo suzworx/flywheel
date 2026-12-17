@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.88.1](https://github.com/suzworx/flywheel/compare/v0.88.0...v0.88.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* a refused browser or desktop step exits 6 and is recorded with rc 6 ([#1038](https://github.com/suzworx/flywheel/issues/1038)) ([c0d49f5](https://github.com/suzworx/flywheel/commit/c0d49f5bf16b8ec4165b2ef4a95adc6d24523b76)), refs [#1036](https://github.com/suzworx/flywheel/issues/1036)
+
+
+### Documentation
+
+* refresh the screenshots and demos for shell, browser and desktop ([#1034](https://github.com/suzworx/flywheel/issues/1034)) ([d13e2b0](https://github.com/suzworx/flywheel/commit/d13e2b0f656457eb071cb0386b157f67e71f7779))
+
 ## [0.88.0](https://github.com/suzworx/flywheel/compare/v0.87.0...v0.88.0) (2026-12-16)
 
 
