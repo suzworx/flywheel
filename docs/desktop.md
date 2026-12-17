@@ -31,7 +31,19 @@ these artifacts (signed-in GitHub users can download them from the run page):
 | `flywheel-desktop-linux-amd64` | `flywheel-desktop` and `flywheel` (needs GTK4 and WebKitGTK 6.0) |
 
 The dmg is ad-hoc signed, not notarised: open the dmg, drag `flywheel.app` to Applications, then
-right-click it and choose **Open** the first time. Release downloads and in-app updates come later.
+right-click it and choose **Open** the first time. Each release also carries the desktop downloads
+for Windows, macOS and Linux, so the window can fetch the right one for its platform.
+
+## Updates
+
+The window checks for a new version once a day, and shows a quiet notice at the bottom of the
+sidebar when one is out: **Download**, then **Restart to update** (or **Open the installer** on
+macOS). The daily check can be turned off in the **Updates** section of the project menu, which also
+shows the current version and a **Check for updates** button.
+
+Updates are unsigned; the download is verified by sha256 from the release's `desktop-checksums.txt`
+before it runs. On Windows and Linux the app restarts into the new version; on macOS it opens the
+dmg for a drag install. Development builds never update.
 
 ## Install and run
 

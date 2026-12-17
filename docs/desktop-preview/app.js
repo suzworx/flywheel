@@ -11,6 +11,7 @@
 
   // ?fast (preview only) refreshes every 3 s to test the conversation under churn
   const UNITS_MS = /[?&]fast/.test(location.search) ? 3000 : 4000, TURNS_MS = 2000, COST_MS = 20000, PAGE = 40;
+const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, then every six hours
   const GROUPS = [["needs-you", "Needs you"], ["in-flight", "In flight"], ["in-review", "Sent back"], ["landed-today", "Landed today"], ["earlier", "Earlier"]];
   const STAGES = ["Intake", "Planning", "Design", "Test design", "Build", "QC", "Delivery"];
   const BUDGET = { Intake: 60, Planning: 60, Design: 120, "Test design": 120, Build: 300, QC: 120, Delivery: 120 };
@@ -48,6 +49,7 @@
     tab: "brief", inspOpen: null, collapsed: new Set(["earlier"]), days: new Set(), earlierShown: PAGE,
     open: new Set(), selFile: null, hist: { range: "7d", outcome: "", q: "", shown: PAGE }, diffMode: "unified",
     project: null, seen: {}, mock: false, loaded: false, gloss: false, pillSeen: new Set(), pillPrimed: new Set(),
+    update: null, updateNotesOpen: false,
   };
 
   // ------------------------------------------------------------------ DOM helpers
@@ -447,6 +449,62 @@
     return list.concat(tail || []);
   }
 
+  // ------------------------------------------------------------------ updates
+  // one UpdateStatus() after the project loads, then every six hours; the notice sits above the
+  // project menu and stays quiet — no modal, no red, no nagging.
+  async function updateStatus() {
+    const info = await safe("Update status", () => call("UpdateStatus"));
+    if (info) { S.update = info; drawSidebar(); }
+  }
+  async function checkForUpdate() {
+    const info = await safe("Check for updates", () => call("CheckForUpdate"));
+    if (!info) return;
+    S.update = info;
+    if (info.available) drawSidebar();
+    else toast("You're up to date" + (info.current ? " · version " + info.current : ""));
+  }
+  async function downloadUpdate() {
+    S.update = { ...S.update, state: "downloading" }; drawSidebar();
+    const info = await safe("Download the update", () => call("DownloadUpdate"));
+    if (info) { S.update = info; drawSidebar(); }
+  }
+  async function restartToUpdate() { await safe("Restart to update", () => call("RestartToUpdate")); }
+  async function setUpdateChecks(on) {
+    const info = await safe("Update checks", () => call("SetUpdateChecks", on));
+    if (info) { S.update = info; drawSidebar(); }
+  }
+  function updateButton(u) {
+    if (u.state === "downloading") return h("button", { class: "btn sm pri", type: "button", disabled: true }, "Downloading…");
+    if (u.state === "ready") return h("button", { class: "btn sm pri", type: "button", onclick: () => restartToUpdate() }, u.manual ? "Open the installer" : "Restart to update");
+    return h("button", { class: "btn sm pri", type: "button", onclick: () => downloadUpdate() }, "Download");
+  }
+  function updateMenu() {
+    const u = S.update;
+    const items = [["Updates", null]];
+    if (u && u.state === "dev") { items.push(["Development build: updates are off", null]); return items; }
+    items.push(["Version " + (u && u.current ? u.current : "…"), null]);
+    items.push(["Check for updates", () => checkForUpdate()]);
+    items.push(["Check daily", () => setUpdateChecks(u ? !u.checks : true), !!(u && u.checks)]);
+    return items;
+  }
+  function updateNotice() {
+    const u = S.update;
+    if (!u || !u.available || u.state === "dev") return null;
+    const box = h("div", { class: "upnotice" });
+    const line = h("div", { class: "upnotice-line" });
+    if (u.state === "error") {
+      line.append(h("span", { class: "grow ell", title: String(u.error || "") }, u.error || "The update failed"));
+      line.append(h("button", { class: "btn sm pri", type: "button", onclick: () => checkForUpdate() }, "Try again"));
+    } else {
+      line.append(h("span", { class: "grow ell" }, "Version " + u.latest + " is available"));
+      if (u.notes) line.append(h("button", { class: "linkbtn", type: "button", "aria-expanded": String(S.updateNotesOpen), onclick: () => { S.updateNotesOpen = !S.updateNotesOpen; drawSidebar(); } }, "What's new"));
+      line.append(updateButton(u));
+    }
+    box.append(line);
+    if (S.updateNotesOpen && u.notes) box.append(h("div", { class: "upnotes" }, md(u.notes)));
+    return box;
+  }
+
   // ------------------------------------------------------------------ sidebar
   function drawSidebar() {
     const box = $("groups");
@@ -510,11 +568,12 @@
     const hasDir = S.project && S.project.dir;
     const pname = hasDir ? repoName() : "No project open";
     const pbranch = (S.project && S.project.branch) || branch;
-    fill($("project-wrap"), menuButton(h("button", { class: "row project", type: "button", "aria-label": "Project: " + pname + (pbranch ? " on " + pbranch : "") },
+    fill($("project-wrap"), updateNotice(), menuButton(h("button", { class: "row project", type: "button", "aria-label": "Project: " + pname + (pbranch ? " on " + pbranch : "") },
       h("span", { class: "grow ell" }, h("b", null, pname), pbranch && hasDir ? h("span", { class: "muted" }, " · " + pbranch) : null), icon("down", 14)), "up", () => {
       const items = [["Open project…", openProject]];
       const recent = recentOthers();
       if (recent.length) { items.push(["Switch to a recent project", null]); for (const d of recent) items.push([baseName(d) + "  ·  " + d, () => switchProject(d)]); }
+      items.push(...updateMenu());
       if (projectReady()) items.push(["Repository status", () => openPalette(">status")], ["Recover report for " + (pbranch || "this branch"), () => openPalette(">recover")]);
       return items;
     }));
@@ -1733,6 +1792,8 @@
     setInterval(pollTurns, TURNS_MS);
     setInterval(refreshCost, COST_MS);
     await boot(true);
+    updateStatus();
+    setInterval(updateStatus, UPDATE_MS);
   }
   // load everything for the open project; called at start and after every switch
   async function boot(first) {

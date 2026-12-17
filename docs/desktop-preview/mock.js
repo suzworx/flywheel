@@ -280,6 +280,20 @@
       REPRO.unit = u;
     }).catch(() => {});
   }
+  // ---------------------------------------------------------------- updates
+  // UpdateStatus/CheckForUpdate/DownloadUpdate/SetUpdateChecks return UpdateInfo:
+  // {current, latest, available, state, checks, lastCheck, notes, url, asset, error, manual}.
+  // state is dev | idle | available | downloading | ready | error; manual is true on macOS.
+  const update = { current: "0.88.1", latest: "0.89.0", available: true, state: "available", checks: true, lastCheck: iso(3600), notes: "", url: "https://github.com/suzworx/flywheel/releases/tag/v0.89.0", asset: "flywheel-desktop-0.89.0", error: "", manual: false };
+  update.notes = "What's new in **0.89.0**:\n\n- the window now checks for updates and installs them with one click\n- updates are verified by sha256 before they run";
+  const UPDATES = {
+    UpdateStatus: () => delay({ ...update }, 60),
+    CheckForUpdate: () => { Object.assign(update, { state: "available", lastCheck: new Date().toISOString() }); return delay({ ...update }, 400); },
+    DownloadUpdate: () => new Promise((res) => { update.state = "downloading"; setTimeout(() => { update.state = "ready"; res(clone({ ...update })); }, 1500); }),
+    SetUpdateChecks: (on) => { update.checks = !!on; return delay({ ...update }, 120); },
+    RestartToUpdate: () => undefined,
+  };
+
   window.FLYWHEEL_MOCK = {
     Units: () => delay(units.map(listUnit).concat(REPRO.unit ? [((ru) => ({ id: ru.task, title: ru.title, status: ru.status, attempt: ru.attempts.slice(-1)[0], model: "opencode-go/deepseek-v4-pro", worker: "deepseek", owns: ru.owns, cost: ru.cost, updatedAt: iso(60),
       group: { building: "in-flight", rework: "in-review" }[ru.status] || "needs-you" }))(reproUnit())] : [])),
@@ -378,10 +392,11 @@
     OpenProject: () => { project = { dir: "~/code/flywheel", ...PROJECTS["~/code/flywheel"] }; return delay(projectInfo(), 300); },
     SwitchProject: (dir) => { if (!PROJECTS[dir]) return fail("switch " + dir + ": not a git repository"); project = { dir, ...PROJECTS[dir] }; return delay(projectInfo(), 200); },
     Run: (command) => /^(validate|test|deliver|verify)/.test(command) ? new Promise((res) => { stopped = false; let n = 0; const t = setInterval(() => { n++; if (stopped || n > 60) { clearInterval(t); res({ argv: ["flywheel", ...command.split(/\s+/)], output: stopped ? "stopped by the owner" : "verify: 1312 events, chain intact", code: stopped ? 130 : 0, millis: n * 100 }); } }, 100); }) : result(["flywheel", ...command.split(/\s+/)], command.startsWith("status") ? "units " + units.length + " · in flight 2 · needs you 1 · landed today 3" : "ok"),
+    ...UPDATES,
   };
   // with no project (or no ledger) every other method errors, as the service does
   for (const k of Object.keys(window.FLYWHEEL_MOCK)) {
-    if (["Project", "OpenProject", "SwitchProject"].includes(k)) continue;
+    if (["Project", "OpenProject", "SwitchProject", "UpdateStatus", "CheckForUpdate", "DownloadUpdate", "SetUpdateChecks", "RestartToUpdate"].includes(k)) continue;
     const fn = window.FLYWHEEL_MOCK[k];
     window.FLYWHEEL_MOCK[k] = (...a) => (project.dir && project.hasLedger ? fn(...a) : fail("no project open"));
   }

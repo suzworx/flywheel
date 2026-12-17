@@ -116,6 +116,11 @@ textarea.field { min-height: 72px; resize: vertical; }
 .gempty { color: var(--muted); font: var(--t13); padding: 10px; }
 .side-foot { flex: none; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
 .row.project { min-height: 38px; border: 1px solid var(--line); background: var(--surface); }
+.upnotice { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+.upnotice-line { display: flex; align-items: center; gap: 8px; min-width: 0; font: var(--t13); color: var(--muted); }
+.upnotice-line .btn { flex: none; }
+.upnotes { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 8px 10px; max-height: 168px; overflow: auto; }
+.upnotes .md { gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
 .dot.run { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
 .dot.queued { border: 2px solid var(--queued); }
