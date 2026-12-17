@@ -70,10 +70,14 @@ func GuardInput(b Backend) error {
 		return fmt.Errorf("read the foreground window: %w", err)
 	}
 	if ok && IsBrowser(w.Exe) {
-		return fmt.Errorf("refused: the foreground window %q is a browser (%s); browsers are read-only to the desktop bridge, drive them with flywheel browser", w.Title, w.Exe)
+		return fmt.Errorf("%w: the foreground window %q is a browser (%s); browsers are read-only to the desktop bridge, drive them with flywheel browser", ErrRefused, w.Title, w.Exe)
 	}
 	return nil
 }
+
+// ErrRefused marks input a rule refused, such as a click while a browser has
+// the keyboard. A refused step exits 6; never retry it.
+var ErrRefused = errors.New("refused")
 
 // Find is the window match names: its id in decimal or 0x hex, else the one
 // window whose title contains match (case-insensitive). No match, or more

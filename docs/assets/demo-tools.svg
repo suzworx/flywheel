@@ -56,7 +56,7 @@
     <tspan xml:space="preserve">flywheel browser: type into e5: refused, it is a password field (flywheel never types passwords)</tspan>
   </text>
   <text x="20" y="369" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <tspan xml:space="preserve">(exit 1)</tspan>
+    <tspan xml:space="preserve">(exit 6)</tspan>
   </text>
   <rect x="17" y="372" width="350.4" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="389" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">

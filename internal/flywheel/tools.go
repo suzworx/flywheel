@@ -95,10 +95,16 @@ func ToolGrant(dir, task, tool string) error {
 // RecordTool appends one browser or desktop event: Kind tool, Task, Session,
 // Note step, RC 0 when err is nil else 1, Reason err's first line.
 func RecordTool(dir, tool, task, session, step string, err error) error {
-	rc := 0
+	return RecordToolRC(dir, tool, task, session, step, 1, err)
+}
+
+// RecordToolRC is RecordTool with the failure's rc given: RC 0 when err is nil
+// whatever rc is, else rc (6 for a rule refusal), Reason err's first line.
+func RecordToolRC(dir, tool, task, session, step string, rc int, err error) error {
 	e := Event{Task: task, Kind: tool, Session: session, Note: step}
-	if err != nil {
-		rc = 1
+	if err == nil {
+		rc = 0
+	} else {
 		e.Reason, _, _ = strings.Cut(err.Error(), "\n")
 	}
 	e.RC = &rc
