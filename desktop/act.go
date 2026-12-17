@@ -25,6 +25,8 @@ const desktopSession = "desktop"
 //   - sendBack: flywheel inspect <id> --verdict rework --note <arg> --session desktop;
 //   - land: flywheel land <id> --merge (from the unit's worktree through the local queue);
 //     with a reason, flywheel land <id> --merge --allow-untriaged <reason> (T9);
+//   - triage: flywheel feedback add --task <id> --severity <s> --title <t> --observed <o>
+//     --evidence <e> --ask <a> --signals <signal> --scope <scope> (records a learning);
 //   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output;
 //   - evidence: flywheel explain <id> --evidence <arg>, read-only: one gate log in Output.
 func (a *App) Act(action, id, arg string) (Result, error) {
@@ -76,8 +78,72 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 			return a.do(dir, time.Hour, "land", id, "--merge")
 		}
 		return a.do(dir, time.Hour, "land", id, "--merge", "--allow-untriaged", arg)
+	case "triage":
+		t, err := parseTriage(arg)
+		if err != nil {
+			return Result{}, err
+		}
+		return a.do(dir, 10*time.Minute, "feedback", "add",
+			"--task", id,
+			"--severity", t.Severity,
+			"--title", t.Title,
+			"--observed", t.Observed,
+			"--evidence", t.Evidence,
+			"--ask", t.Ask,
+			"--signals", t.Signal,
+			"--scope", t.Scope)
 	}
-	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land, diff or evidence)", action)
+	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land, triage, diff or evidence)", action)
+}
+
+// triageArg is the JSON the "triage" action reads: one learning for one untriaged signal.
+type triageArg struct {
+	Signal   string `json:"signal"`
+	Severity string `json:"severity"`
+	Title    string `json:"title"`
+	Observed string `json:"observed"`
+	Ask      string `json:"ask"`
+	Scope    string `json:"scope"`
+	Evidence string `json:"evidence"`
+}
+
+// parseTriage reads and validates a triage argument. Severity defaults to P2 and must
+// be P0, P1 or P2; scope defaults to "project" and must be "project" or "flywheel" (so
+// nothing is sent upstream unless the person picks it). Signal, title, observed and ask
+// are required; an empty evidence path becomes the ledger's own event log.
+func parseTriage(arg string) (triageArg, error) {
+	var t triageArg
+	if err := json.Unmarshal([]byte(arg), &t); err != nil {
+		return triageArg{}, fmt.Errorf("triage needs a JSON object: %w", err)
+	}
+	for _, f := range []struct{ what, v string }{
+		{"signal", t.Signal}, {"title", t.Title}, {"observed", t.Observed}, {"ask", t.Ask},
+	} {
+		if strings.TrimSpace(f.v) == "" {
+			return triageArg{}, fmt.Errorf("triage %s is required", f.what)
+		}
+	}
+	switch strings.TrimSpace(t.Severity) {
+	case "":
+		t.Severity = "P2"
+	case "P0", "P1", "P2":
+	default:
+		return triageArg{}, fmt.Errorf("triage severity must be P0, P1 or P2, got %q", strings.TrimSpace(t.Severity))
+	}
+	switch strings.TrimSpace(t.Scope) {
+	case "":
+		t.Scope = "project"
+	case "project", "flywheel":
+	default:
+		return triageArg{}, fmt.Errorf("triage scope must be \"project\" or \"flywheel\", got %q", strings.TrimSpace(t.Scope))
+	}
+	if err := checkID("signal", t.Signal); err != nil {
+		return triageArg{}, err
+	}
+	if strings.TrimSpace(t.Evidence) == "" {
+		t.Evidence = ".flywheel/events.jsonl"
+	}
+	return t, nil
 }
 
 // start launches `flywheel <args>` without waiting: a dispatch lives as long as its worker.

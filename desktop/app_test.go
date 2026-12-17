@@ -405,6 +405,8 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 		{"sendBack", "fix the test", `args=["inspect" "demo" "--verdict" "rework" "--note" "fix the test" "--session" "desktop"]`},
 		{"land", "", `args=["land" "demo" "--merge"]`},
 		{"land", "the signal is triaged", `args=["land" "demo" "--merge" "--allow-untriaged" "the signal is triaged"]`},
+		{"triage", `{"signal":"permission-denied","severity":"P1","title":"git push denied","observed":"the worker ran git push","ask":"deny git push in the policy","scope":"flywheel","evidence":""}`, `args=["feedback" "add" "--task" "demo" "--severity" "P1" "--title" "git push denied" "--observed" "the worker ran git push" "--evidence" ".flywheel/events.jsonl" "--ask" "deny git push in the policy" "--signals" "permission-denied" "--scope" "flywheel"]`},
+		{"triage", `{"signal":"no-plan","title":"skipped plan","observed":"no plan step","ask":"always plan first"}`, `args=["feedback" "add" "--task" "demo" "--severity" "P2" "--title" "skipped plan" "--observed" "no plan step" "--evidence" ".flywheel/events.jsonl" "--ask" "always plan first" "--signals" "no-plan" "--scope" "project"]`},
 		{"diff", "", `args=["explain" "demo" "--diff"]`},
 		{"evidence", ".flywheel/evidence/demo/r1/gate-1.log", `args=["explain" "demo" "--evidence" ".flywheel/evidence/demo/r1/gate-1.log"]`},
 	}
@@ -419,7 +421,14 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 	if err != nil || r.Output != "started" || strings.Join(r.Argv, " ") != "flywheel run demo --worktree --worker haiku --session desktop" {
 		t.Errorf("dispatch = %+v, %v", r, err)
 	}
-	for _, bad := range [][3]string{{"nope", "demo", ""}, {"accept", "../x", ""}, {"sendBack", "demo", " "}, {"dispatch", "demo", "a b"}} {
+	for _, bad := range [][3]string{{"nope", "demo", ""}, {"accept", "../x", ""}, {"sendBack", "demo", " "}, {"dispatch", "demo", "a b"},
+		{"triage", "demo", "not json"},
+		{"triage", "demo", `{"signal":"x","severity":"P9","title":"t","observed":"o","ask":"a"}`},
+		{"triage", "demo", `{"signal":"x","title":"","observed":"o","ask":"a"}`},
+		{"triage", "demo", `{"signal":"","title":"t","observed":"o","ask":"a"}`},
+		{"triage", "demo", `{"signal":"x","title":"t","observed":"","ask":"a"}`},
+		{"triage", "demo", `{"signal":"x","title":"t","observed":"o","ask":""}`},
+		{"triage", "demo", `{"signal":"x","title":"t","observed":"o","ask":"a","scope":"nasa"}`}} {
 		if _, err := a.Act(bad[0], bad[1], bad[2]); err == nil {
 			t.Errorf("Act(%q, %q, %q): want a refusal", bad[0], bad[1], bad[2])
 		}
