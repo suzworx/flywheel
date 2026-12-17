@@ -1300,7 +1300,7 @@
               h("button", { class: "linkbtn", type: "button", onclick: () => { s.open = !s.open; refreshView(); } }, s.open ? "Hide the form" : "Record a learning")),
             s.open ? triageForm(u, L, s, note) : null);
         })),
-        landReasonBox(id, L));
+        landReasonBox(id, L, !sigs.some((s) => s.open)));
     } else {
       panel.append(
         h("div", null, h("b", null, "Every signal is triaged."), " Land now."),
@@ -1309,7 +1309,7 @@
     return panel;
   }
   // the reason textarea and "Land with this reason", shown while any signal remains
-  function landReasonBox(id, L) {
+  function landReasonBox(id, L, focus) {
     const ta = h("textarea", { class: "field", "aria-label": "Why is it safe to land?", placeholder: "Why is it safe to land?" });
     ta.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); L.ui.landTriage = null; refreshView(); } });
     const box = h("div", { class: "sendback" }, ta, h("div", { class: "acts-row" },
@@ -1320,7 +1320,7 @@
         await act("land", id, reason);
       } }, "Land with this reason"),
       h("button", { class: "linkbtn", type: "button", onclick: () => { L.ui.landTriage = null; refreshView(); } }, "Cancel")));
-    setTimeout(() => ta.focus(), 0);
+    if (focus) setTimeout(() => ta.focus(), 0);
     return box;
   }
   // the inline form under one signal: a learning recorded with flywheel feedback add
@@ -1328,7 +1328,7 @@
     const id = u.task;
     const field = (label, input) => h("label", { class: "tfield" }, h("span", { class: "tfield-l" }, label), input);
     const title = h("input", { class: "field", type: "text", value: signalWords(s.name), "aria-label": "Title" });
-    const observed = h("textarea", { class: "field", rows: "2", value: note || "", "aria-label": "What happened" });
+    const observed = h("textarea", { class: "field", rows: "2", value: note || attLabel(s.attempt) + " " + signalWords(s.name) + ".", "aria-label": "What happened" });
     const ask = h("textarea", { class: "field", rows: "2", "aria-label": "What should change", placeholder: "The corrective action (required)" });
     const sev = h("select", { class: "field", "aria-label": "Severity" },
       h("option", { value: "P2" }, "P2"), h("option", { value: "P1" }, "P1"), h("option", { value: "P0" }, "P0"));
@@ -1336,8 +1336,10 @@
     const scope = h("select", { class: "field", "aria-label": "Where the learning goes" },
       h("option", { value: "project" }, "Keep it in this project"), h("option", { value: "flywheel" }, "Send to flywheel upstream"));
     const record = async () => {
+      // every field feedback add requires: mark and focus the first empty one
+      const empty = [title, observed, ask].find((x) => !x.value.trim());
+      if (empty) { empty.setAttribute("aria-invalid", "true"); empty.focus(); return; }
       const a = ask.value.trim();
-      if (!a) { ask.setAttribute("aria-invalid", "true"); ask.focus(); return; }
       const r = await act("triage", id, JSON.stringify({ signal: s.name, severity: sev.value, title: title.value.trim(), observed: observed.value.trim(), ask: a, scope: scope.value, evidence: "" }));
       if (r && r.code === 0) {
         L.ui.landTriage = (L.ui.landTriage || []).filter((x) => x !== s);
@@ -1345,6 +1347,7 @@
         refreshView();
       }
     };
+    setTimeout(() => ask.focus(), 0);
     return h("div", { class: "tform" },
       field("Title", title), field("What happened", observed), field("What should change (required)", ask),
       field("Severity", sev), field("Where the learning goes", scope),
