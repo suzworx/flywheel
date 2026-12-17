@@ -15,20 +15,41 @@ beside it; streaming output that appears as it arrives; a side panel that opens 
 detail (brief, files, evidence) and closes again; quiet chrome, system fonts, light and
 dark themes that follow the OS.
 
+**It is not a CLI on the desktop.** Nobody types `flywheel` commands in it. You say what
+you want in plain words ("add a dark mode to settings", "why did claim-effort fail?") to
+the **lead**, an agent the app runs for you. The lead plans the work, writes the briefs,
+and proposes units as cards for you to approve. Workers build them, and you watch each
+worker's real turns stream in: its words, tool calls and file edits, then the gates and
+the verdict. Every decision is a button: Approve, Dispatch, Accept, Send back, Land. The
+`flywheel` binary still does all the work underneath, so the ledger stays the truth, but it
+is an implementation detail, the way git is inside a git GUI.
+
 Status: v0 scaffold landed on `feat/desktop-app` (a terminal-styled window over
-`ShellData`). This document is the target for v1.
+`ShellData` with a command line). It is superseded: this document is the target for v1.
 
 ## 1. Principles
 
-1. **The harness stays the source of truth.** The app reads the ledger
-   (`.flywheel/events.jsonl`) and acts only by running the `flywheel` binary. Every
-   action the app takes is a ledger event a terminal user could have caused. The app
-   never writes the ledger, briefs or config itself.
-2. **One contract, two faces.** The app and `flywheel shell` read the same data
+1. **Conversation and buttons, never syntax.** The main flow needs no command, flag or task
+   id typed by hand. Raw `flywheel` commands exist only in the command palette, marked
+   Advanced.
+2. **The flywheel CLI does both: every read and every write.** The app reads through the
+   CLI's JSON output (`flywheel state --json`, `explain <task> --json`, `factory --json`,
+   `cost --json`, `next --json`, and so on) and acts only by running `flywheel` commands
+   (`log`, `run`, `validate`, `inspect`, `land`). It never imports `internal/flywheel`,
+   never parses `.flywheel/events.jsonl` itself and never writes the ledger. Run streams
+   (`.flywheel/runs/<task>.<attempt>.jsonl`) are the one exception the app may tail read-only,
+   for live worker turns. Anything the window shows a terminal user can reproduce with the
+   same command; when the app needs data the CLI does not print, the fix is a new `--json`
+   field in the CLI, not a private reader in the app.
+3. **The lead is an agent, and you are the owner.** The lead runs through the same
+   adapters as workers (claude, opencode, codex, pi; the role in `staffing.lead` or a
+   worker chosen in the picker). It may plan, write briefs, dispatch, validate and propose
+   verdicts. Landing, withdrawing, and anything the owner policy marks, waits for your click.
+4. **One contract, two faces.** The app and `flywheel shell` read the same data
    (`flywheel.ShellFetcher`, `flywheel.ReadEvents`), so they never disagree.
-3. **The CLI stays standard library only.** The app is its own Go module, `desktop/`,
+5. **The CLI stays standard library only.** The app is its own Go module, `desktop/`,
    with Wails v3 as its only dependency. Nothing under `cmd/` or `internal/` imports Wails.
-4. **Local and offline.** No server, no open port, no network calls, no telemetry. Fonts
+6. **Local first.** No server, no open port, no telemetry; the app itself makes no network calls (the lead and workers reach their model providers through their own CLIs). Fonts
    and icons ship inside the binary.
 
 ## 2. Platforms and packaging
