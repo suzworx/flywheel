@@ -84,10 +84,14 @@ if (title) {
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i];
   const y = PAD_Y + TITLE_H + (i + 1) * LINE_H - 5;
+  // The prompt row's highlight is drawn before its text: a <rect> inside
+  // <text> is not valid SVG and renderers drop it.
+  if (line.startsWith("$ ")) {
+    const hlW = Math.round((line.length * CHAR_W + 6) * 10) / 10;
+    out.push(`  <rect x="${textX - 3}" y="${y - LINE_H + 3}" width="${hlW}" height="${LINE_H - 6}" rx="3" fill="${ROW_HL}"/>`);
+  }
   out.push(`  <text x="${textX}" y="${y}" font-family="${FONT}" font-size="${FONT_SIZE}" fill="${FG}">`);
   if (line.startsWith("$ ")) {
-    const hlW = line.length * CHAR_W + 6;
-    out.push(`    <rect x="${textX - 3}" y="${y - LINE_H + 3}" width="${hlW}" height="${LINE_H - 6}" rx="3" fill="${ROW_HL}"/>`);
     out.push(`    <tspan xml:space="preserve" fill="${PROMPT}">$ </tspan><tspan xml:space="preserve">${esc(line.slice(2))}</tspan>`);
   } else {
     out.push(`    <tspan xml:space="preserve">${esc(line)}</tspan>`);

@@ -5,8 +5,8 @@
   <circle cx="48" cy="18" r="6" fill="#febc2e"/>
   <circle cx="70" cy="18" r="6" fill="#28c840"/>
   <text x="726" y="22" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#8b949e">flywheel log + state</text>
+  <rect x="17" y="52" width="358.8" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="69" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="52" width="358.8" height="14" rx="3" fill="#161b22"/>
     <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel log --dir demo --json - &lt;&lt;'EOF'</tspan>
   </text>
   <text x="20" y="89" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
@@ -15,8 +15,8 @@
   <text x="20" y="109" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
     <tspan xml:space="preserve">&gt; EOF</tspan>
   </text>
+  <rect x="17" y="112" width="358.8" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="129" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="112" width="358.8" height="14" rx="3" fill="#161b22"/>
     <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel log --dir demo --json - &lt;&lt;'EOF'</tspan>
   </text>
   <text x="20" y="149" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
@@ -25,8 +25,8 @@
   <text x="20" y="169" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
     <tspan xml:space="preserve">&gt; EOF</tspan>
   </text>
+  <rect x="17" y="172" width="358.8" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="189" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="172" width="358.8" height="14" rx="3" fill="#161b22"/>
     <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel log --dir demo --json - &lt;&lt;'EOF'</tspan>
   </text>
   <text x="20" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
@@ -35,8 +35,8 @@
   <text x="20" y="229" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
     <tspan xml:space="preserve">&gt; EOF</tspan>
   </text>
+  <rect x="17" y="232" width="232.8" height="14" rx="3" fill="#161b22"/>
   <text x="20" y="249" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
-    <rect x="17" y="232" width="232.8" height="14" rx="3" fill="#161b22"/>
     <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel state --dir demo</tspan>
   </text>
   <text x="20" y="269" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
