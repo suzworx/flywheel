@@ -28,7 +28,7 @@ func stateFlags() (*flag.FlagSet, *stateOptions) {
 	fs.SetOutput(io.Discard)
 	o := &stateOptions{}
 	fs.StringVar(&o.dir, "dir", ".", "target directory")
-	fs.BoolVar(&o.asJSON, "json", false, "print the derived state as JSON")
+	fs.BoolVar(&o.asJSON, "json", false, "print the derived state as JSON (each task with its brief's title)")
 	return fs, o
 }
 
@@ -59,6 +59,9 @@ func runState(args []string) {
 		os.Exit(1)
 	}
 	if o.asJSON {
+		// Titles are output only, read after state.json is written (never
+		// persisted there): the desktop sidebar lists them in one call.
+		flywheel.FillTaskTitles(o.dir, &st)
 		b, err := json.MarshalIndent(st, "", "  ")
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "flywheel state: %v\n", err)

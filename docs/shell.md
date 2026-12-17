@@ -113,7 +113,8 @@ flywheel browser-host install [--browser chrome,edge] [--dry-run]
 It writes the host manifest (allowed origin: the extension's fixed id) and registers it: on
 Windows with `reg add` under `HKCU\Software\Google\Chrome\NativeMessagingHosts` (and the Edge
 key), on macOS and Linux as a file in the browser's `NativeMessagingHosts` directory. Then load
-`extension/` as an unpacked extension (`chrome://extensions`, Developer mode, Load unpacked).
+`extension/` as an unpacked extension (`chrome://extensions`, Developer mode, Load unpacked). `flywheel browser-host status` says whether
+a host is running and whether a tab is lent.
 
 Click the extension's button on a tab to lend it (the badge reads ON); click again to take it
 back. Chrome starts the host when a tab is lent. The CLI reaches the running host through a
@@ -123,7 +124,7 @@ browser --lent <verb>` writes a request file and waits for the response file. No
 ## flywheel tour
 
 ```
-flywheel tour <url|file> --task ID [--script FILE] [--cfg JSON] [--out FILE] [--viewport WxH]
+flywheel tour <url|file> --task ID [--script FILE] [--cfg JSON] [--out FILE] [--viewport WxH] [--timeout D] [--session S] [--dir DIR]
 ```
 
 Runs the Design workshop's gauge tour (`skills/flywheel-designer/assets/design-tour.js` by
@@ -131,4 +132,5 @@ default) in a headless browser at the viewport (default 390x844): `--cfg` sets
 `window.__tourCfg`, the tour's counts come back from `window.__tour`, `--out` saves
 `window.__tourReport`. The counts are one `browser` ledger event (`tour <url> <viewport>
 {"screens":12,"errors":0,...}`). Exit 0 when every count but `screens` is zero, 5 when a gauge
-found something, 1 when the tour could not run.
+found something, 1 when the tour could not run, 2 on a usage error. `--timeout` is the longest one
+browser step may take, the tour included (default `5m`).

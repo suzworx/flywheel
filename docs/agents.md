@@ -30,6 +30,7 @@ One skill per role. Load the one that matches what you were asked to do.
 | foreman | briefs are ready: dispatch them, watch run states, apply the retry policy, pull the andon cord; you never plan or inspect | [flywheel-foreman](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-foreman/SKILL.md) | `flywheel run`, `flywheel wait`, `flywheel supervise`, `flywheel watch` |
 | steward | signals are untriaged, nonconformances are filed, or a session is ending: turn each into a learning with a corrective action | [flywheel-steward](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-steward/SKILL.md) | `flywheel feedback`, `flywheel gate`, `flywheel handoff` |
 | auditor | a first article is due, the line is sampled, or a record looks incomplete: re-measure in a clean environment and check the record | [flywheel-auditor](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-auditor/SKILL.md) | `flywheel audit`, `flywheel verify`, `flywheel explain` |
+| designer | a unit in the Design workshop: run the workshop for a spec, turning it into a design pack and a prototype the gauge tour can test | [flywheel-designer](https://github.com/suzworx/flywheel/blob/main/skills/flywheel-designer/SKILL.md) | `flywheel tour`, `flywheel browser` |
 
 Roles are sessions, not people: the session that built a unit can never inspect it (rule T4).
 
@@ -84,7 +85,7 @@ Roles are sessions, not people: the session that built a unit can never inspect 
    npx skills add suzworx/flywheel --skill flywheel
    npx skills add suzworx/flywheel --skill flywheel-worker
    # ... flywheel-planner, flywheel-foreman, flywheel-inspector, flywheel-reviewer,
-   #     flywheel-auditor, flywheel-steward, flywheel-operator
+   #     flywheel-auditor, flywheel-steward, flywheel-operator, flywheel-designer
    ```
 
 5. Commit the factory. The ledger is committed; transcripts are not. `.flywheel/` holds:
@@ -184,6 +185,12 @@ A brief is one text file: a header, a `# TASK:` goal, a body, and a `## Checks` 
 - `kind:` — optional: `feature`, `fix`, `refactor`, `test`, `docs`, `chore` or `perf`.
 - `gate:` — one shell command per line that must exit 0 on the built tree. List every gate.
 - `line:` — optional: the product line from `.flywheel/config.json` the unit belongs to.
+- `live-gate:` — optional: a gate that runs only in the lead's verification pass
+  (`flywheel validate <id> --live`), against the real provider. A mocked gate cannot stand in for it.
+- `observe:` — optional: a check only a person can make, such as looking at a screen. Nothing runs it;
+  the lead records it with `flywheel observe`.
+- `tools:` — optional: `browser` or `desktop` grants the worker the browser or desktop bridge
+  (`flywheel browser`, `flywheel desktop`). Every action is a ledger event of the unit.
 
 ```text
 owns: internal/greet/greet.go, internal/greet/greet_test.go (new)
@@ -261,13 +268,24 @@ All state is derived from the event log. Read it with the CLI:
 | --- | --- | --- |
 | `flywheel context` | a compact pack of the factory's state for a joining agent; `--role` narrows it | yes |
 | `flywheel recover` | where every unit is, whether the world matches the ledger, the next safe action | yes |
-| `flywheel explain <id>` | one task's whole story from the ledger | yes |
+| `flywheel explain <id>` | one task's whole story from the ledger; `--json` adds the brief's title and text and the changed files, `--diff` the patch, `--evidence PATH` one recorded gate log | yes |
 | `flywheel status` | the factory's deterministic summary | yes |
 | `flywheel next` | the reconciler's next actions | yes |
-| `flywheel state` | the derived state | yes |
+| `flywheel state` | the derived state; `--json` adds each task's brief title | yes |
 
 Start every session with `flywheel recover` (or `flywheel context`), then act on what it reports.
 `flywheel factory` is a live dashboard for people; agents use the commands above with `--json`.
+
+Other commands you will meet:
+
+- `flywheel deliver <goal>` takes a goal from its branch to a verified deployed build.
+- `flywheel browser`, `flywheel desktop` and `flywheel tour` are the bridges a worker drives, and the
+  Design workshop's gauge tour. A brief grants the first two with a `tools:` line.
+- `flywheel observe <task>` records an `observe:` check a person made.
+- `flywheel toolroom` detects what the project is built from, and its tooling.
+- `flywheel stats --metrics` prints the factory's lean metrics ([metrics](metrics.html)).
+- `flywheel fleet` gives one view over many factory roots.
+- `flywheel shell` is the terminal workspace for people; `flywheel upgrade` is the checksum-verified self-update.
 
 ## Rules you must follow
 

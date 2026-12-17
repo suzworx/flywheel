@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBrowserSecretFieldRefused(t *testing.T) {
@@ -119,7 +120,9 @@ func TestBrowserLive(t *testing.T) {
 	if err := os.WriteFile(page, []byte(html), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	o := Options{Exec: exe}
+	// A loaded CI runner can take longer than the 30s default for Chrome to
+	// start and list its pages while the rest of the shard runs in parallel.
+	o := Options{Exec: exe, Timeout: 2 * time.Minute}
 	if runtime.GOOS == "linux" {
 		// CI runners restrict the user namespaces Chrome's sandbox needs.
 		o.Args = []string{"--no-sandbox"}

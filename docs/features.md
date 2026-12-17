@@ -1,7 +1,8 @@
 # flywheel features
 
-This page walks through what flywheel does beyond the core loop (plan, brief, dispatch, review,
-correct-or-land): how a dispatch is watched, how the gauges measure a unit, the worker adapters
+flywheel is a factory for AI coding work, and the harness that runs it. This page walks through
+what flywheel does beyond the core loop (plan, brief, dispatch, review, correct-or-land): how a
+dispatch is watched, how the gauges measure a unit, the worker adapters
 and how a model is picked, the limits that keep a wave safe, recovery after a crash, per-task
 worktrees, the review agent and its panel, and shipping. The [README](https://github.com/suzworx/flywheel#readme) has the short
 version and the CLI table; [PROTOCOL.md](PROTOCOL.md) is the normative contract every command
@@ -10,6 +11,8 @@ implements; `flywheel help <command>` prints any command's flags.
 ## Contents
 
 - [See it](#see-it)
+- [Desktop app](#desktop-app)
+- [Shell, browser and desktop](#shell-browser-and-desktop)
 - [Dispatch, watch and wait](#dispatch-watch-and-wait)
 - [Sharded log](#sharded-log)
 - [Measure, don't trust](#measure-dont-trust)
@@ -25,8 +28,10 @@ implements; `flywheel help <command>` prints any command's flags.
 - [Offline](#offline)
 - [Worktrees and needs-state](#worktrees-and-needs-state)
 - [Product lines and staffing](#product-lines-and-staffing)
+- [Tool room](#tool-room)
 - [Review agent and panel](#review-agent-and-panel)
 - [Ship](#ship)
+- [Other commands](#other-commands)
 
 ## See it
 
@@ -62,6 +67,35 @@ git still works.*
 *Real output: `flywheel browser` drives a headless Chrome for a unit whose brief grants `tools: browser`, refuses to type a password, and the desktop bridge refuses a unit without `tools: desktop` (exit 6).*
 
 ![flywheel browser and desktop: every step a ledger event, behind the tools gate](assets/demo-tools.svg)
+
+## Desktop app
+
+`flywheel-desktop` is the harness as a window, for people who would rather click than type: a
+sidebar of units grouped by what they need, each unit read as a conversation (the lead's brief, the
+worker's turns and tool calls, the checks flywheel measured, the verdict), and buttons for every
+decision. It reads only the CLI's `--json` output and acts only by running flywheel commands, so a
+click is a ledger event like any other. The [desktop guide](desktop.md) covers install, including
+the macOS dmg; the [preview](desktop-preview/) runs the same window in a browser on sample data.
+`bash scripts/desktop-shots.sh` regenerates these pictures from that preview, and [Screens](screens.html#desktop) shows every desktop screen, dark theme included.
+
+![flywheel desktop Home: the composer, Factory today, Needs you and the sidebar](assets/desktop-home.png)
+
+*The line: the stages on a 15-minute cycle, the Stopped list, and the shops after delivery.*
+
+![flywheel desktop: the line, its stages, budgets and stopped units](assets/desktop-line.png)
+
+## Shell, browser and desktop
+
+`flywheel shell` is one terminal workspace for the whole factory: workshops, units in flight, the
+live ledger, and the browser and desktop actions agents took. Its panes, keys and layouts are in
+[shell.md](shell.md).
+
+`flywheel browser` and `flywheel desktop` let an agent drive a headless browser (or a browser tab
+the user lends) and the desktop. Both need a unit whose brief grants the tool on a `tools:` header
+line (`tools: browser`, `tools: desktop`); a unit without the grant exits 6. Every step is a ledger
+event, and typed text is recorded only as its length. `flywheel tour` runs the Design workshop's
+gauge tour on a prototype and records its counts. The guide, with the browser-host install, is
+[shell.md](shell.md).
 
 ## Dispatch, watch and wait
 
@@ -229,8 +263,9 @@ mentions `set -e` or `errexit` is never warned.
 offline `sim` adapter used by tests and this repo's own demo. Each worker in
 `.flywheel/config.json` names its adapter; `flywheel run --worker <name>` picks between several
 configured workers, so one factory can mix them. The `claude` adapter (issue
-[#49](https://github.com/suzworx/flywheel/issues/49)) builds this repository: its units are
-dispatched to `claude-haiku-4-5` workers through it. The `codex` adapter (issue
+[#49](https://github.com/suzworx/flywheel/issues/49)) runs Claude Code workers. Its models are
+Claude IDs such as `claude-haiku-5-5` or `claude-sonnet-5-5`, which `flywheel config validate` checks
+against flywheel's list. The `codex` adapter (issue
 [#275](https://github.com/suzworx/flywheel/issues/275)) runs `codex exec --json --sandbox
 workspace-write`, points the worker at the brief file (the prompt stays one line, so the Windows
 npm shim cannot truncate it), and parses Codex's JSONL events; Codex reports tokens but no cost,
@@ -442,7 +477,10 @@ There is one task per repository, named `flywheel-<directory name>-<first 8 hex 
 
 ## Fleet
 
-A lead often runs several ledgers at once: the main checkout, sibling checkouts, unit worktrees and other repositories. `flywheel fleet add <path> [--name N]` registers a root in one per-user `fleet.json` (`FLYWHEEL_FLEET` points elsewhere), `flywheel fleet remove <name>` drops it, `flywheel fleet list` shows each root and every ledger found under it (its git worktrees, `.flywheel/worktrees` and `.claude/worktrees`), and `flywheel fleet status [--all] [--idle-after D]` prints one merged table, one row per ledger, with its running, passed, finished and andon counts, state, health and last activity; a git worktree shows its own activity, and idle worktree ledgers fold into one row per root ([#585](https://github.com/suzworx/flywheel/issues/585)). See [fleet.md](fleet.md). In progress: a fleet learnings queue, `flywheel fleet watch`, and the fleet as a screen in the factory view (`:ctx`).
+A lead often runs several ledgers at once: the main checkout, sibling checkouts, unit worktrees and other repositories. `flywheel fleet add <path> [--name N]` registers a root in one per-user `fleet.json` (`FLYWHEEL_FLEET` points elsewhere), `flywheel fleet remove <name>` drops it, `flywheel fleet list` shows each root and every ledger found under it (its git worktrees, `.flywheel/worktrees` and `.claude/worktrees`), and `flywheel fleet status [--all] [--idle-after D]` prints one merged table, one row per ledger, with its running, passed, finished and andon counts, state, health and last activity; a git worktree shows its own activity, and idle worktree ledgers fold into one row per root ([#585](https://github.com/suzworx/flywheel/issues/585)). `flywheel fleet learnings` gathers every ledger's learnings into one pending queue, and
+`flywheel fleet watch` prints what is new across the fleet since its last look (`flywheel schedule
+install --fleet` runs it from the OS scheduler). In the factory view, `:ctx` lists the same
+ledgers. See [fleet.md](fleet.md).
 
 ## Offline
 
@@ -530,7 +568,7 @@ With no model at all, the `sim` adapter replays a recorded run file (the worker'
 
 **Product lines.** `.flywheel/config.json` `lines` names the parts of the product and who builds them — `{"name": "cli", "worker": "default", "owns": ["internal/", "cmd/"]}`. A unit belongs to the line its brief names (`line: cli`) or the first line whose `owns` cover all of its `owns:`; `flywheel run` staffs it with that line's worker (an explicit `--worker` wins) and records the line on the dispatch. `flywheel factory` shows each product line — its worker, how many units are on it, building and landed — and a LINE column in the units table.
 
-**Delivery.** `flywheel deliver <goal>` takes a goal from its branch (`--branch`, default the checked-out one) to a verified deployed build, every command from `.flywheel/config.json` `deliver`: it opens or reuses the PR against `base` (default the integration branch), waits for CI on the PR head — only the newest run of `ci_workflow` (say `ci.yml`) when set, so a check outside the gate never blocks, else every check — for at most `ci_timeout` (default `45m`), merges by `merge` (`squash`, the default, through the forge with its REST fallback; `merge`, `rebase`, or `none` to leave it), runs `deploy` and `smoke`, then the production check `verify` (`{"command": "curl -s https://example.test/health", "expect": "ok"}`), and sets the goal met. Each step is a ledger `note` on the goal, `delivery: <step> <result>`; exit 0 delivered, 3 CI failed, 4 deploy failed, 5 smoke or verify failed.
+**Delivery.** `flywheel deliver <goal>` takes a goal from its branch (`--branch`, default the checked-out one) to a verified deployed build, every command from `.flywheel/config.json` `deliver`: it opens or reuses the PR against `base` (default the integration branch), waits for CI on the PR head — only the newest run of `ci_workflow` (say `ci.yml`) when set, so a check outside the gate never blocks, else every check — for at most `ci_timeout` (default `45m`), merges by `merge` (`squash`, the default, through the forge with its REST fallback; `merge`, `rebase`, or `none` to leave it), runs `deploy` and `smoke`, then the production check `verify` (`{"command": "curl -s https://example.test/health", "expect": "ok"}`), and sets the goal met. Each step is a ledger `note` on the goal, `delivery: <step> <result>`; exit 0 delivered, 1 error, 2 usage, 3 CI failed, 4 deploy failed, 5 smoke or verify failed.
 
 **Workshops.** `.flywheel/config.json` `workshops` names the stages of the value stream ([design](design/workshops.md)): each entry has a `name`, a time `budget` (a Go duration such as `2m`), `exit` check commands, the `drafts` and `decides` roles and a `wip` limit (0 is unlimited) — `{"name": "build", "budget": "5m", "exit": ["go test ./..."], "drafts": "haiku builder", "decides": "inspector"}`. Config load refuses an invalid name, a duplicate, a budget that is not a positive duration, a negative `wip` or an empty exit command. A brief's `workshop:` line names the workshop a unit runs in; with workshops configured, `flywheel lint` reports an empty line or a name that is not configured as a problem, and with none configured any name passes. Items move between workshops through `flywheel log` events: `--kind transferred --task <item> --from A --to B [--artifact FILE]` (refused, rule `transfer`, exit 6, unless `--from` is the item's current workshop), `--kind skipped --workshop W --note "<reason>" --session S`, and `--kind escape --workshop W --note "<defect>"` for a defect found after W passed it. Of the design's rules, WS1 (transfers only from the item's current workshop) and WS2 (a skip carries a reason and the lead's session) are enforced by `flywheel log`; WS3 (independence per workshop role), WS4 (WIP limits: the factory view flags a workshop over its `wip`), WS5 (an open escape blocks the workshop's next transfer) and WS6 (fixed owner gates) are conventions the lead keeps for now.
 
@@ -539,6 +577,18 @@ With no model at all, the `sim` adapter replays a recorded run file (the worker'
 **Staffing.** `.flywheel/config.json` `staffing` declares the factory's roles — `lead` (the agent that writes briefs and lands units), `inspector` (audits units before landing), `auditor` (audits after landing), and `reviewer` (the agent that reads a unit's diff, below). Each role names an adapter (opencode, claude, sim, codex, or cli for a person), model, and optional session (the name used with `flywheel staff`). `flywheel init` validates the independence rules: the auditor must not be the same agent and model as the lead or inspector (an audit is only independent when it is) unless `staffing.auditor.independence` is `"session"`, which lets a single-model factory rely on the audit's fresh-session check instead (issue #463), and the reviewer must not share a session with the lead or inspector. `flywheel factory` shows each configured role beside the floor's registered session and raises an andon when they disagree.
 
 **Model policy.** Cheap workers build; an expensive model plans and reviews. `.flywheel/config.json` `roles` maps a factory role to a worker — `{"build": "claude-haiku", "test": "claude-haiku", "review": "default"}` — and `expensive_models` lists the model-id substrings that mark a model expensive (default `["opus", "fable"]`). A unit's worker, when `flywheel run` gets no `--worker`, is its brief's `worker: <name>` line, else its product line's worker, else `roles.test` (a `kind: test` unit; falls back to `roles.build`) or `roles.build`, else the default worker; run prints which. Once `roles` names `build` or `test`, `flywheel lint` refuses (a problem) a brief whose worker resolves to an expensive model, unless the brief carries `exception: <reason>`. A config without `roles` keeps today's behaviour.
+
+## Tool room
+
+`flywheel toolroom` knows what a project is built from and which tooling it has. `profile` reads
+the repository's file markers (stacks, test runners, UI, deploy targets, task runners, CI, skills
+and agents) into `.flywheel/toolroom/profile.json`, with no model consulted. `gaps` lists, per
+workshop, the tool each workshop needs and whether the project has it, and `discover` prints the
+searches that could find a missing one. A tool from outside goes through `vet` (it reports what a
+tree's files contain: network URLs, install hooks, pipe-to-shell, secrets, prompt-injection text,
+executables), `approve` (the reviewer's verdict on the exact bytes vetted) and `install` (copies
+only an approved tree, unchanged). `scaffold` writes a skill, agent or brief skeleton drafted from
+the profile. The commands, markers and rules are in [toolroom.md](toolroom.md).
 
 ## Review agent and panel
 
@@ -573,3 +623,26 @@ Floor legend for review:
 How `ci` decides (issue #640): it reads the PR's head commit and that commit's check runs and statuses every `--poll` (default 30s), ignoring checks reported on any other commit and any name given with `--ignore-check` (repeatable). The expected checks are `.flywheel/config.json` `"ship": {"required_checks": [...]}` when set, else the names of the check runs reported on the head commits of every one of the last 3 pull requests merged into the integration branch (a name must appear on all of them; fewer merged PRs, the ones there are; none, no expected checks). Not the integration branch's own head: it also carries checks of workflows that run only on a push to it (a release or pages deploy), which never run on a PR. Check runs only, never commit statuses: CI's own jobs (GitHub Actions and other check-run apps) are check runs, while statuses mostly come from external bots that come and go, and one that stops posting would otherwise block every ship until the timeout. `ship.required_checks` may still name a commit status, and a status reported on the PR counts as before: a failed one fails ci, a pending one waits. A check named in `ship.required_checks` must conclude `SUCCESS`: `SKIPPED` or `NEUTRAL` on it fails ci at once, even with other checks pending, with the note `required-check-skipped: rules (SKIPPED)` (issue #653). A path-filtered job belongs in `required_checks` only if its filter covers every path it guards; otherwise add an always-run job. CI passes only when every expected check is on the PR head, passed or, for inferred expected checks, skipped (a check that concluded `NEUTRAL` or `SKIPPED` is present but neither passes nor fails), none is pending, and the set of checks was the same on two consecutive polls, so a status that reports success at once cannot merge the PR before the Actions jobs register; with no expected checks (a new repository) the settle rule alone applies, plus at least one passed check. A failed check with none pending fails at once; after `--ci-timeout` (default 45m) ci fails naming the expected checks still missing and the checks still pending. The step note lists them: `6 check(s) passed on #N (expected: a, b, ...)`.
 
 Ship signs what it lands, so a reader of any history (and later `flywheel verify`) can tell a factory-landed commit from a hand-made one. The ship commit and the squash-merge message carry a `Shipped-by: flywheel <version> (unit <task>, attempt <attempt>, <passed>/<total> gates)` trailer: the version as `flywheel version` prints it (`dev` for a dev build), the attempt the pass was measured on and the gate counts of its latest validated reading (left out when there is none). In the merge message it joins the final trailer paragraph (after any `Co-Authored-By:` lines, no blank line between), else starts a new one. The PR body, generated or given with `--body-file`, gets a footer, `Shipped by [flywheel](https://github.com/suzworx/flywheel) <version> · unit <task> · <passed>/<total> gates · <n> correction(s)` (corrections left out when 0), above any trailing trailer paragraph. Each is added once: a body or message already signed (a re-run, a reused PR) is left as is. It is a trailer, not `Co-Authored-By:`, because flywheel is not an author. Turn it off with `.flywheel/config.json` `"ship": {"signature": false}`, or for one run with `flywheel ship --no-signature`.
+
+## Other commands
+
+The commands below have no section above. Each one's flags are in `flywheel help <command>`.
+
+| Command | What it does |
+| --- | --- |
+| `flywheel audit` | re-measure a unit in a clean copy and check its record, from an independent session |
+| `flywheel brief` | write a linted brief from a tracker issue and record it planned |
+| `flywheel claim`, `flywheel claims` | claim a task so another lead knows it is driven; list every claim on the floor |
+| `flywheel context` | print a compact pack of the factory's state for a joining agent |
+| `flywheel cost` | sum finished and agent-reviewed events' tokens and cost per task and model |
+| `flywheel explain` | tell one task's whole story from the ledger |
+| `flywheel feedback` | curate signals into learnings: `add`, `dismiss`, `regen`, `export`, `submit` |
+| `flywheel gate` | exit 6 while work is left unjudged: finished units not inspected, untriaged signals |
+| `flywheel goal` | manage goals on the factory floor |
+| `flywheel handoff` | print the handoff summary for a new head |
+| `flywheel next` | print the reconciler's next actions |
+| `flywheel release` | release a claimed task |
+| `flywheel state` | derive and print flywheel state from the event log |
+| `flywheel trace` | print everything one session did, across tasks |
+| `flywheel upgrade` | update flywheel to a release, with checksum verification; `--check` only prints the versions. It refuses while a run's lease is live in `--dir` unless `--force` |
+| `flywheel version` | print the flywheel version |

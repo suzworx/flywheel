@@ -2,7 +2,7 @@
 # matter, so it is copied as-is; every markdown page renders through _layouts/default.html.
 title: flywheel
 description: >-
-  A dark factory for AI coding work. Cheap agents build, deterministic gauges re-run every
+  A factory for AI coding work, and the harness that runs it. Cheap agents build, deterministic gauges re-run every
   claim, and nothing lands without a reading bound to the exact tree that produced it.
 url: https://suzworx.github.io
 baseurl: /flywheel

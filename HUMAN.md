@@ -3,7 +3,7 @@
 [AGENTS.md](AGENTS.md) is the house rules for the agents. This page is for you: a person at a
 terminal who wants AI coding agents to do the building while you keep the judgment. You play
 the **lead**. You write the work orders, flywheel dispatches cheap disposable agents
-(Claude Code, Codex or OpenCode) to build them, the gauges re-measure what the agents claim,
+(Claude Code, Codex, OpenCode or pi) to build them, the gauges re-measure what the agents claim,
 and you decide what lands.
 
 No agent session is needed on your side. Everything below is plain shell commands, and the
@@ -14,11 +14,12 @@ New to the words *work order*, *owns:*, *gate:* or *the event log*? Read
 [Concepts](docs/concepts.md) first; [Quickstart](docs/quickstart.md) covers installing the
 binary.
 
-> Every transcript on this page is real output from one session on `main`, in a scratch repo
-> called `greeter`. To keep the page reproducible and free, the agent runs were dispatched to
-> the offline `sim` worker described in [Rehearse for free](#rehearse-for-free), so they show
-> `sim .flywheel/rehearsal.jsonl` where yours will show `claude claude-haiku-4-5`, and a
-> replayed session id and cost where yours will show real ones.
+> The transcripts on this page were captured in a scratch repo called `greeter`. To keep the page
+> reproducible and free, the agent runs went to the offline `sim` worker described in
+> [Rehearse for free](#rehearse-for-free), so they show `sim .flywheel/rehearsal.jsonl` where yours
+> will show `claude claude-haiku-5-5`, and a replayed session id and cost where yours will show real
+> ones. They were not captured again for this revision, so the `init`, `next` and `status` lines may
+> differ from your output.
 
 ## Who does what
 
@@ -83,7 +84,7 @@ The default worker is an OpenCode agent on DeepSeek. Point it at the agent CLI y
 
 ```sh
 flywheel config set adapter claude             # or codex, or opencode
-flywheel config set model claude-haiku-4-5     # e.g. gpt-5-codex for codex
+flywheel config set model claude-haiku-5-5     # e.g. gpt-5-codex for codex
 flywheel config validate
 flywheel doctor
 ```
@@ -103,7 +104,7 @@ stash, reset, checkout and the rest, and flags any attempt that moved HEAD anywa
 The event log is the source of truth, so it must be committed, with `merge=union` so parallel
 branches' appends merge cleanly (`flywheel init` writes it into `.flywheel/.gitattributes`; an
 older repository adds `.flywheel/events.jsonl merge=union` to `.gitattributes`, and
-`flywheel doctor` warns until it does); `.flywheel/runs/` (the agents' transcripts) stays ignored. `flywheel init --ci` writes a GitHub job that runs `flywheel verify`
+`flywheel doctor` warns until it does); `.flywheel/runs/` (the agents' transcripts) stays ignored. `flywheel init --ci` writes a GitHub job that runs `flywheel verify --all --log`
 on every pull request. Commit both before you install the git hooks:
 
 ```sh
@@ -604,7 +605,7 @@ A refusal is the factory working. The message names the rule and the fix.
 | 5 | gauges failed | a gate failed, or a file changed outside `owns:` |
 | 6 | rule refusal | a pass without readings (T3), self-inspection (T4), landing without a pass (T5), untriaged signals (T9), an owns overlap, a spent budget |
 | 7 | stalled run | the agent went quiet mid-run |
-| 8 | inconclusive | `verify` could not see the tree a pass was measured on |
+| 8 | inconclusive | a log or commit the command needs is not on this host (`verify`, `land --commit`, `audit --release`) |
 
 `flywheel help` lists every command; the full table, with what each one does, is in the
 [README](README.md#cli).

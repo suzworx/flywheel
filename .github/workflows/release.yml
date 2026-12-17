@@ -118,3 +118,114 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           gh release upload "$TAG" dist/*.zip dist/checksums.txt --clobber
+
+  # The desktop app for each OS, built on its own runner (Wails needs cgo, and the
+  # macOS universal build is made by scripts/package-macos.sh). Asset names are what
+  # the in-app updater looks for, so keep them as they are.
+  desktop:
+    name: desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-amd64
+            exe: .exe
+            ldflags: -H windowsgui -s -w
+          - os: macos-latest
+            name: macos-universal
+            exe: ''
+          - os: ubuntu-24.04
+            name: linux-amd64
+            exe: ''
+            ldflags: -s -w
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: Linux webview libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Build desktop and CLI
+        if: runner.os != 'macOS'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p dist
+          (cd desktop && CGO_ENABLED=1 go build -tags production -trimpath -ldflags "${{ matrix.ldflags }} -X main.version=$version" -o ../dist/flywheel-desktop${{ matrix.exe }} .)
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$TAG" -o dist/flywheel${{ matrix.exe }} ./cmd/flywheel
+
+      - name: Package Windows zip
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p assets
+          powershell -NoProfile -Command "Compress-Archive -Path dist/flywheel-desktop.exe,dist/flywheel.exe -DestinationPath assets/flywheel-desktop-$version-windows-amd64.zip -Force"
+
+      - name: Package Linux archive
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p assets
+          tar -C dist -czf "assets/flywheel-desktop-$version-linux-amd64.tar.gz" flywheel-desktop flywheel
+
+      - name: Build and package macOS universal dmg
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p dist assets
+          bash scripts/package-macos.sh "$version" dist
+          mv "dist/flywheel-desktop-$version-macos-universal.dmg" assets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: assets/
+          if-no-files-found: error
+
+  desktop-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [release-please, desktop]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: assets
+          merge-multiple: true
+
+      - name: Checksum and publish desktop assets
+        run: |
+          set -euo pipefail
+          cd assets
+          sha256sum flywheel-desktop-*.zip flywheel-desktop-*.tar.gz flywheel-desktop-*.dmg > desktop-checksums.txt
+          gh release upload "$TAG" flywheel-desktop-*.zip flywheel-desktop-*.tar.gz flywheel-desktop-*.dmg desktop-checksums.txt --clobber

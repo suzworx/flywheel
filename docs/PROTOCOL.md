@@ -1,10 +1,12 @@
 # flywheel protocol v1
 
 This is the protocol flywheel enforces today, in code — not the fuller factory model it is
-building toward. The authority for everything below is the code itself:
+building toward. flywheel is a factory for AI coding work, and the harness that runs it: the
+harness is the deterministic part that dispatches the rented agents, records every step, re-runs
+every gate and enforces these rules. The authority for everything below is the code itself:
 `internal/flywheel/events.go` (the `kinds` map and `Validate`), `internal/flywheel/state.go`
 (`Derive`'s status transitions), `internal/flywheel/verify.go` (`flywheel verify`: rules T1, T3,
-T4, T5, T8, R1, W1, P1, L1 and V1), `internal/flywheel/land.go` (`flywheel land` enforces T7 and T9 live)
+T4, T5, T8, R1, W1, P1, L1, V1 and, with `--shipped`, S1), `internal/flywheel/land.go` (`flywheel land` enforces T7 and T9 live)
 and `internal/flywheel/chain.go` (the hash-chained log, checked by `flywheel verify --log`, with a
 chain per shard in the sharded layout). `docs/design/autonomous-shipping.md` describes a larger
 design — audits, nonconformances, andon signals, a hash-chained log — and much of it is built now
@@ -45,6 +47,7 @@ first line stops matching `^# flywheel protocol v`.
   - [`reviewed`](#reviewed)
   - [`review_finding`](#review_finding)
   - [`finding_response`](#finding_response)
+  - [`panel_scoped`](#panel_scoped)
   - [`group_reviewed`](#group_reviewed)
   - [`blocked`](#blocked)
   - [`lost`](#lost)
@@ -78,6 +81,7 @@ first line stops matching `^# flywheel protocol v`.
   - [`tool_installed`](#tool_installed)
   - [`owns_checked`](#owns_checked)
   - [`inspected`](#inspected)
+  - [`ci_failed`](#ci_failed)
   - [`staffed`](#staffed)
   - [`session_start`](#session_start)
   - [`session_command`](#session_command)
@@ -86,6 +90,13 @@ first line stops matching `^# flywheel protocol v`.
   - [`note`](#note)
   - [`lead_edit`](#lead_edit)
   - [`goal`](#goal)
+  - [`browser`](#browser)
+  - [`desktop`](#desktop)
+  - [`dismissed`](#dismissed)
+  - [`reanchored`](#reanchored)
+  - [`sharded`](#sharded)
+  - [`shipped`](#shipped)
+  - [`signal`](#signal)
 - [2. Transitions the code enforces](#2-transitions-the-code-enforces)
 - [3. Designed, not enforced](#3-designed-not-enforced)
 - [4. Who may write which event](#4-who-may-write-which-event)
@@ -97,10 +108,10 @@ first line stops matching `^# flywheel protocol v`.
 
 ## 1. Required entries per task
 
-Forty-nine event kinds exist; `events.go`'s `kinds` map is the authority for the list, and
+Sixty-five event kinds exist; `events.go`'s `kinds` map is the authority for the list, and
 `Validate` rejects anything else. A stamped event's `ts` is strictly after the previous event in
-its log (issue #650), so replay never sorts a re-plan before the finish it follows. Nine of the kinds
-carry a task's status (`state.go`'s `kindRank` orders them, together with some status-neutral
+its log (issue #650), so replay never sorts a re-plan before the finish it follows. Ten of the kinds
+set a task's status (`state.go`'s `kindRank` orders them, together with some status-neutral
 kinds, for replay); the rest — `worker_plan`,
 `no-plan`, `off-course`, `report`, `validated`, `owns_checked`, `amended`, `sharded` and the
 others — change other fields but never the status itself. `staffed`, `goal`, `session_start`,
@@ -110,7 +121,7 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 ### `planned`
 - Written by: the planner or lead, via `flywheel log --task <id> --kind planned --brief <path> [--session S --model M] [--goal G] [--note TEXT]`.
 - Carries: `task`, `brief` (the brief file's path), `header` (the parsed brief header — owns,
-  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind, workshop (the `workshop:` line, lowercased, checked by `flywheel lint` against the configured `workshops`) and sha256 — as recorded when the
+  needs, needs-state, needs-env, preflight, skills, gates, live-gates, exclusive, review, kind, workshop (the `workshop:` line, lowercased, checked by `flywheel lint` against the configured `workshops`), title (the first `title:` line, metadata only) and sha256 — as recorded when the
   event was appended; `Kind` is the optional `kind:` line, issue #475, trimmed and lowercased, the
   last one winning, which routing and `flywheel stats --by model --kind` read and `flywheel lint`
   checks against `lint.kinds` in config, default `feature`, `fix`, `refactor`, `test`, `docs`,
@@ -1240,7 +1251,9 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
   manages them; `restore` refuses over uncommitted changes to the checkpoint's paths unless `--force`.
 
 ### `landed`
-- Written by: the CLI only, via `flywheel land <task> --commit <sha>` or `flywheel land --group`.
+- Written by: the CLI only, via `flywheel land <task> --commit <sha>`, `flywheel land <task> --pr N` or
+  `flywheel land --group`. `land --pr N` refuses (exit 6, rule `pr-evidence`), recording nothing,
+  unless PR N is merged, has a merge commit and has CI checks to attest.
 - Carries: `task`, `commit`, `note`, `session` when the landing names one (`land --commit <sha> --session S`, the exception's session, or `land --pr`'s; a worker session of the unit refuses T4), and `group` (`group:<id>`) when landed by `land --group`.
 - **Group landing** ([#775](https://github.com/suzworx/flywheel/issues/775)):
   `flywheel land --group <goal|tasks:a,b> --commit <sha> [--note N] [--allow-untriaged R]`
@@ -1758,6 +1771,9 @@ working exactly as before.
 - Carries: `path` (the tree's key: its path relative to `DIR` when inside it, else its absolute
   path with forward slashes), `sha256` (the tree hash the report showed) and, with `--session`,
   `session` (the session that read the report or built the tree). No task.
+- The report lists the scan's findings, each named by its rule: `pipe-to-shell` (a download piped
+  into a shell or an interpreter), `install-hook`, `network`, `secrets`, `prompt-injection` and
+  `executable` (an executable file). A finding informs the reviewer; it does not refuse by itself.
 - Effect: no status change. `Validate` requires `path` and `sha256` and refuses a task.
 
 ### `tool_vetted`
@@ -2048,6 +2064,70 @@ ruleset, it cannot be bypassed locally; it needs the event log committed, and an
   `active`, `met`, `failed`, `abandoned`, checked by `Validate`).
 - Effect: task-less, like `staffed`.
 
+### `browser`
+- Written by: the CLI only, via `flywheel browser` (open, snapshot, click, type, eval, screenshot,
+  or run a script) with `--task`: every step is one event. A step is refused (exit 6) when the
+  brief has no `tools: browser` line (`ToolGrant`), recording nothing.
+- Carries: `task`, `session`, `note` (the step), `rc` (0, or 1 when the step failed) and `reason`
+  (the first line of the error, on a failure).
+- Effect: no status change. `flywheel shell`'s Browser pane shows the recent browser steps.
+
+### `desktop`
+- Written by: the CLI only, via `flywheel desktop` (list windows, focus, click, type, screenshot)
+  with `--task`: one event per step, with the same `tools: desktop` requirement as `browser`.
+- Carries: the same fields as [`browser`](#browser).
+- Effect: no status change. `flywheel shell`'s Desktop pane shows the recent desktop steps.
+
+### `dismissed`
+- Written by: the CLI only, via `flywheel feedback dismiss L-NN --reason WHY`. The learning's task
+  is the event's `task`.
+- Carries: `task`, `id` (the learning's `L-<n>`) and `note` (the reason).
+- Validate: `id` must match `^L-[0-9]+$` and `note` must be set.
+- Effect: no status change. The learning leaves the undismissed list `flywheel feedback` and the
+  fleet learnings queue show; `flywheel feedback regen` rebuilds `learnings.md` without it.
+
+### `reanchored`
+- Written by: the CLI only, via `flywheel log --reanchor --note WHY [--force]`, which acknowledges
+  one break of the hash chain ([Acknowledged breaks](#5-flywheel-verify-and-exit-codes)). It is a
+  floor-level event: no task.
+- Carries: `file`, `line_no` (the break line, 1-based), `break_prev` (the dangling `prev`), `sha256`
+  (the break line's hash), `reason` (`reordered` or `removed`) and `note`.
+- Validate: `note`, `file`, `break_prev`, `sha256` and a `line_no` of at least 1 are required, a
+  task is refused, and `reason` is `reordered` or `removed`.
+- Effect: no status change. `flywheel verify --log` accepts the one break it names, and no other.
+
+### `sharded`
+- Written by: the CLI only, once, when the log moves to the sharded layout (`flywheel log --shard`).
+  It is the seal: the first line of `events/@floor.jsonl`, pinning the legacy `.flywheel/events.jsonl`
+  by its line count and last line's hash. The legacy file is kept, never rewritten.
+- Carries: `path` (always `.flywheel/events.jsonl`), `sha256` (the legacy log's last line, or empty),
+  `prev` (the shard genesis) and `note` (`legacy log sealed at <n> lines`).
+- Validate: `path` must be `.flywheel/events.jsonl`.
+- Effect: no status change. See [Sharded layout](#sharded-layout).
+
+### `shipped`
+- Written by: the CLI only, via `flywheel ship`, one event per step as the step finishes, in the
+  order of the ship steps `preflight`, `commit`, `merge-base`, `gates`, `push`, `pr`, `ci`, `merge`,
+  `landed` and `closed`.
+- Carries: `task`, `attempt`, `step`, `result` (`ok`, `skip` or `fail`), `commit` and `note`. The
+  `merge-base` step also carries `base`.
+- Validate: `step` must be one of the ship steps and `result` one of `ok`, `skip` or `fail`. No
+  other kind may carry a `step` or a `result`.
+- Effect: no status change. The unit's status comes from its `landed` event.
+
+### `signal`
+- Written by: the CLI, when a condition the factory watches for is seen: `flywheel run` records the
+  conditions of its attempts (see [`no-plan`](#no-plan) and [`finished`](#finished)), and
+  `flywheel clock` records `workshop-over` for a workshop past its budget (`--no-signal` skips it).
+- Carries: `task`, `signal` and `note`. `signal` is one of `no-plan`, `off-course`, `no-writes`,
+  `capped`, `provider-error`, `stalled`, `silent`, `failed-dirty`, `git-write`, `permission-denied`
+  or `workshop-over`.
+- Validate: `signal` is required and must be one of those names. No other kind may carry a `signal`.
+- Effect: no status change. `flywheel land` refuses a task with untriaged signals (T9) unless
+  `--allow-untriaged <reason>` records an `allow_untriaged` event. That lets the landing through but
+  does not triage the signals: a learning that names them with `flywheel feedback add --signals`
+  does (§3).
+
 ## 2. Transitions the code enforces
 
 `flywheel verify` runs ten rules against every task it is asked about — `VerifyTasks` calls
@@ -2243,13 +2323,10 @@ Verify's T8 is the only persona check in the code, and it covers exactly three k
   `transferred`, `skipped` (session required) and `escape` are the lead's, through `flywheel log`; `ci_failed` is written by `flywheel ship`'s `ci` step or the lead's `flywheel log --kind
   ci_failed` (issue #776). In practice most of them are written only by a specific CLI
   command (`dispatched`/`started`/`worker_plan`/`no-plan`/`finished`/`report`/`worktree_setup` only by `flywheel
-  run`; `landed` only by `flywheel land`; `blocked`/`lost` only by `flywheel controller`;
-  `review_finding` only by `flywheel review --agent`; `finding_response` only by `flywheel review
-  --agent --fix` and a lead's `--dismiss`), which is what keeps them honest — not a
+  run`; `landed` only by `flywheel land`; `blocked` only by `flywheel controller`; `lost` only by `flywheel controller`, `flywheel run` and
+  `flywheel next`; `review_finding` only by `flywheel review --agent`; `finding_response` only by
+  `flywheel review --agent --fix` and a lead's `--dismiss`), which is what keeps them honest — not a
   persona field. The staffing `reviewer` role (`staffing.reviewer.adapter|model|session`) names who
-  run`; `landed` only by `flywheel land`; `blocked` only by `flywheel controller`; `lost` only by
-  `flywheel controller`, `flywheel run` and `flywheel next`; `review_finding` only by
-  `flywheel review --agent`), which is what keeps them honest — not a persona field. The staffing `reviewer` role (`staffing.reviewer.adapter|model|session`) names who
   runs the review agent; `Validate` refuses a reviewer session that also holds the lead or
   inspector role, and the agent itself refuses (T4) a session that is a worker session of the task.
 
@@ -2431,7 +2508,7 @@ failed, 6 rule refusal, 8 inconclusive. The enforcing commands:
 | `flywheel attest <task> --commit <sha> --evidence URL --session S` | external readings recorded | **6** — `RuleRefusal` naming T3, T4 or T5 | 2 usage, 1 other error (e.g., the commit is not in the repository; a commit that resolves but whose tree cannot be computed reports git's own error naming the step, such as read-tree, [#907](https://github.com/suzworx/flywheel/issues/907)) |
 | `flywheel observe <task> --check N --result pass\|fail --evidence REF --session S` | observed reading recorded (#842) | **6** — `RuleRefusal` naming T4 or T5 | 2 usage, 1 other error (e.g., a check outside the brief's observe lines) |
 | `flywheel verify [...] [--json]` | every requested check passes | **6** — any check fails (`FAIL <task> <rule>: <reason>`) | **8** — every failing check is `INCONCLUSIVE` (no violation established, the tree could not be resolved); 2 usage, 1 other error |
-| `flywheel land <task> --commit <sha> [--exception TEXT --session S]` | landing recorded, or repeats an already-landed commit | **6** — `RuleRefusal` naming T5 or T4 (T5 includes a commit off the integration branch or touching none of the unit's files) | 8 inconclusive (the commit or every integration ref does not resolve: run `git fetch`), 2 usage (e.g., --exception without --session), 1 other error |
+| `flywheel land <task> --commit <sha> [--exception TEXT --session S]` | landing recorded, or repeats an already-landed commit | **6** — `RuleRefusal` naming T5 or T4 (T5 includes a commit off the integration branch or touching none of the unit's files), or `pr-evidence` for `land <task> --pr N` (the PR is not merged, has no merge commit or has no CI checks) | 8 inconclusive (the commit or every integration ref does not resolve: run `git fetch`), 2 usage (e.g., --exception without --session), 1 other error |
 | `flywheel inspect --group <group> --verdict ... --session ...` | every member's inspection recorded | **6** — the first member's `RuleRefusal` (any rule `inspect <task>` refuses), naming the member; nothing recorded | 2 usage (a task id with `--group`), 1 other error |
 | `flywheel land --group <group> --commit <sha>` | every member landed, or already landed on the commit | **6** — `RuleRefusal` naming T5 (a member not passed: nothing lands) or a member's `land --commit` refusal | 8 inconclusive, 2 usage (a task id, or `--merge`, `--by-lead`, `--exception`, `--correct`), 1 other error |
 | `flywheel land <task> --correct <sha> --reason TEXT --session S` | `land_corrected` recorded | **6** — `RuleRefusal` naming T5 (no landed event, the commit is already the effective one, or it fails land's commit checks) or T4 (a worker session) | 8 inconclusive (the commit does not resolve: run `git fetch`), 2 usage (a conflicting flag, or no --reason or --session), 1 other error |

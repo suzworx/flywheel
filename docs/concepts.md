@@ -12,6 +12,20 @@ event log, the readings, the verdicts — lives in files, never inside a vendor'
 what makes agents swappable and the loop crash-safe: any head, human or model, reads the same
 files and continues the same work.
 
+## The factory and the harness
+
+flywheel is **a factory for AI coding work, and the harness that runs it.** The two halves are
+different things, and the docs use each word for its own meaning.
+
+- The **factory** is what you own, as files: the work orders (briefs), the gauges (`gate:` lines),
+  the event log, the factory's memory (`flywheel.md` and its learnings) and the line of workers.
+- The **harness** is the deterministic part that runs the rented agents. It dispatches each one,
+  records every step, re-runs every gate, and enforces the rules. When this page says "the harness
+  re-runs the gates", it means `flywheel validate`, not the worker.
+
+The models and the agents are rented. The factory and the harness are yours, and they do not depend
+on any one vendor's session.
+
 ## The work order (brief)
 
 A work order, called a **brief**, is one text file that turns a goal into a bounded unit of
@@ -64,7 +78,7 @@ A `gate:` line is one shell command that must exit 0 on the built tree. It is th
 contract for the unit's claims. The worker's report is not enough — the lead **re-runs every
 gate** with `flywheel validate`, which records a supervisor reading per gate bound to the tree's
 hash. A gate is not "trust me, it works"; it is "here is the command that proves it, re-run on
-the exact tree." A brief with no `gate:` line is refused before it is ever dispatched.
+the exact tree." `flywheel lint` reports a brief with no `gate:` line (exit 1), and `flywheel validate` refuses to measure one.
 
 A `live-gate:` is a gate that runs **only** in the lead's verification pass, via
 `flywheel validate <task> --live`, never in the worker's own dispatch or an ordinary validate.
@@ -93,9 +107,10 @@ T1 catches a brief that no longer matches its recorded hash).
 ## The poka-yoke rules
 
 The log is not just a diary; it is checked. `flywheel verify` (and the enforcing commands
-themselves) apply transition rules. `flywheel verify` implements eight in code: T1, T3, T4, T5,
-T8, R1 (no pass while a blocking review finding is open), W1 (no withdrawal of a live attempt)
-and P1 (no pass without a complete review panel). `flywheel land` enforces two more live: T7 (a
+themselves) apply transition rules. `flywheel verify` checks ten in code: T1, T3, T4, T5,
+T8, R1 (no pass while a blocking review finding is open), W1 (no withdrawal of a live attempt),
+P1 (no pass without a complete review panel), L1 (no lead-built pass over the cap) and V1 (a
+vs-base pass is consistent). `flywheel land` enforces two more live: T7 (a
 first-article audit, when `audit.first_article` is set) and T9 (no landing while the task has
 untriaged signals). The rest of T1–T10 are still design-only. They are **poka-yoke** — mistake-proofing, devices that make the
 wrong action impossible rather than hoping nobody does it. The two a newcomer meets first:

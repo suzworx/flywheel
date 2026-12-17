@@ -8,3 +8,6 @@ flywheel.md
 /bin/
 *.test
 *.test.exe
+
+# desktop builds (docs/desktop.md builds into dist/)
+/dist/

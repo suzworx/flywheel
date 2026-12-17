@@ -265,6 +265,12 @@ only what those cannot know. One task per brief. Each brief must state, in plain
 - **kind:** — optional, one line: the kind of work (`feature`, `fix`, `refactor`, `test`, `docs`,
   `chore` or `perf` by default; config `lint.kinds` replaces the list, and `flywheel lint` refuses
   any other value or an empty line) so routing scores models on that kind's own record (issue #475).
+- **title:** — optional, one line: the unit's name for people, `title: Warn when land cleanup
+  fails`. Metadata only (never a gate, owns entry or routing input; the first line wins).
+  `flywheel explain --json` reports it as `title` and the desktop app shows it; without one the
+  title is the brief's first `#`-`###` heading (a leading `TASK:` dropped), else its first prose
+  line that is not a standing opener (`Work only in`, `Read AGENTS.md`, `You are`, `Stay inside`);
+  a leading `<task>:` or `<task> -` is dropped. `flywheel state --json` lists the same title per task.
 - **No long-running or silent commands** — a brief never instructs a worker to run a gate that
   builds an app before crawling, or any command that emits nothing for minutes: the stall
   detector then reads the worker as hung. One unit died twice with `rc=-1 reason=stalled` at 4
@@ -329,6 +335,7 @@ The header of a brief looks like this:
 ```text
 owns: skills/flywheel/references/worker-brief.md
 needs: none
+title: Document the brief header
 gate: go build ./... && go vet ./...
 gate: d=$(mktemp -d) && go test -c -ldflags=-buildid=fw$(date +%s%N) -o "$d/t.test.exe" ./<pkg> && (cd <pkg> && "$d/t.test.exe")
 

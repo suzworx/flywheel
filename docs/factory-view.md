@@ -3,6 +3,13 @@
 `flywheel factory` on a terminal opens the interactive factory: a live view of the floor laid out
 like k9s (issue #583). `flywheel factory --plain` redraws the plain floor instead, and
 `flywheel factory --once` (or `--json`) prints it once and exits; neither changes with this layout.
+`flywheel shell` is a different terminal workspace for the same factory: the workshops, the units in
+flight, the live ledger and the browser and desktop steps agents took, each a ledger event
+([shell](shell.md)).
+
+The view shows the factory as the files it is made of: the briefs (work orders), the gauges, the
+event log, its memory and the line of workers. The harness writes the event log, and most of what
+the view shows is read from it; the log tab reads a run's own file and the checkpoints read git.
 
 With `workshops` configured ([features](features.md#product-lines-and-staffing)), the plain and
 `--once` floor print a `workshops` section after the product lines: one row per workshop with its
@@ -21,7 +28,8 @@ From top to bottom:
   - `factory running`, or `factory FROZEN since HH:MM until HH:MM by <session>: <reason>` while
     `flywheel suspend` holds it (no `until` when it lasts until `flywheel resume`)
   - one `paused <model> until HH:MM` line per model a rate limit pauses
-  - `lead <session> · workers <busy>/<max> · landed today <n> · $<cost>`, the cost (like the
+  - `lead <session> · workers <busy>/<max> · landed today <n> · $<cost>` (the lead reads `lead not registered`
+    until a session is staffed), the cost (like the
     middle column's spend) compact rather than cut: `$7.25` under $100, then `$711`, `$1.2k`, `$3.4M`
   - `health <age> ago` for the latest health event, or `health none`
   - `flywheel <version>` (`dev` for a local build)
@@ -348,10 +356,10 @@ state (a landed unit by its stage, else by its STATE, else by its STAGE):
 
 | Colour (dark skin) | States |
 | --- | --- |
-| cyan | running, exploring, long-step |
-| green | passed, done, validated |
-| yellow | waiting, planned, dispatched, finished, blocked, needs-correction, rate-limited, stacked |
-| red | failed, stalled, silent, capped, provider-error, mismatch, no-writes, lost |
+| cyan | running, exploring, long-step, started, building |
+| green | passed, done, validated, inspected |
+| yellow | waiting, planned, dispatched, queued, finished, blocked, needs-correction, rate-limited, stacked |
+| red | failed, failed-dirty, stalled, silent, capped, provider-error, mismatch, no-writes, abandoned-job, lost |
 | magenta | suspended, frozen |
 | dim | landed, withdrawn |
 
@@ -384,7 +392,7 @@ newest first):
 
 - UNIT: the unit, or a factory-wide entry: `model/<model>` (a rate limit pauses it), `health` (the
   controller stopped recording), `factory` (suspended), `staffing/<role>`, `group:<id>`
-- SEVERITY: `high` for failed, stalled, silent, git-write and permission-denied; `medium` for
+- SEVERITY: `high` for failed, failed-dirty, stalled, silent, git-write and permission-denied; `medium` for
   rate-limited, a paused model, stale health and no-plan; `low` for the rest
 - SIGNAL: the condition as the floor names it (`stalled`, `capped`, `paused until 13:00`, …); the
   row takes its colour

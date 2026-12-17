@@ -100,6 +100,10 @@ type TaskState struct {
 	// Refused is "<rule>: <note>" of the newest dispatch_refused newer than
 	// the task's newest dispatched (issue #651); a later dispatched clears it.
 	Refused string `json:"refused,omitempty"`
+	// Title is the unit's title from its brief (UnitTitle), filled only on
+	// flywheel state --json output by FillTaskTitles; Derive never sets it,
+	// so .flywheel/state.json never carries it.
+	Title string `json:"title,omitempty"`
 }
 
 // kindRank orders same-instant events so the status machine replays in the

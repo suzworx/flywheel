@@ -2,15 +2,18 @@ package flywheel
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -224,7 +227,7 @@ func obsPaths(o Observation) []string {
 func AdapterFor(name string) (Adapter, error) {
 	switch name {
 	case "opencode":
-		return opencodeAdapter{}, nil
+		return opencodeAdapter{version: opencodeInstalledVersion}, nil
 	case "sim":
 		return simAdapter{}, nil
 	case "claude":
@@ -238,7 +241,11 @@ func AdapterFor(name string) (Adapter, error) {
 }
 
 // opencodeAdapter parses OpenCode's --format json JSONL run stream.
-type opencodeAdapter struct{}
+type opencodeAdapter struct {
+	// version returns the installed OpenCode version such as "2.5.1", or ""
+	// when unknown; nil means unknown. Command picks the 2.x argv from it.
+	version func() string
+}
 
 func (a opencodeAdapter) Name() string {
 	return "opencode"
@@ -248,22 +255,76 @@ func (a opencodeAdapter) Name() string {
 // never passed on the command line; --file is the final pair and must come
 // after the message (it is an array option that swallows trailing
 // positionals). A resume adds --session before the message.
+//
+// When a.version reports OpenCode 2.x or later, the argv is the 2.x one:
+// OpenCode 2 removed --pure and --variant, so the variant moves into the model
+// as "provider/model#variant", and --archived keeps scripted sessions out of
+// session lists. An unknown version (nil func or "") keeps the 1.x argv.
 func (a opencodeAdapter) Command(r RunRequest) (string, []string) {
 	msg := freshPrompt(r)
 	if r.Resume {
 		msg = resumeMessage
 	}
 	msg = withWorkdirArg(msg, r)
-	args := []string{"run", "--pure", "-m", r.Model}
-	if r.Variant != "" {
-		args = append(args, "--variant", r.Variant)
+	var args []string
+	if a.version != nil && opencodeMajor(a.version()) >= 2 {
+		model := r.Model
+		if r.Variant != "" {
+			model += "#" + r.Variant
+		}
+		args = []string{"run", "-m", model, "--auto", "--format", "json", "--archived", "--title", r.Title}
+	} else {
+		args = []string{"run", "--pure", "-m", r.Model}
+		if r.Variant != "" {
+			args = append(args, "--variant", r.Variant)
+		}
+		args = append(args, "--auto", "--format", "json", "--title", r.Title)
 	}
-	args = append(args, "--auto", "--format", "json", "--title", r.Title)
 	if r.Session != "" {
 		args = append(args, "--session", r.Session)
 	}
 	args = append(args, msg, "--file", r.PromptFile)
 	return "opencode", args
+}
+
+// opencodeVersionOnce guards the single `opencode --version` run per process.
+var (
+	opencodeVersionOnce sync.Once
+	opencodeVersion     string
+)
+
+// opencodeInstalledVersion returns the installed OpenCode version, such as
+// "2.5.1", from `opencode --version` (output like "opencode v2.5.1"). The
+// command runs once per process with a 5 second timeout; any error, or no
+// version-looking token, gives "".
+func opencodeInstalledVersion() string {
+	opencodeVersionOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, "opencode", "--version").Output()
+		if err != nil {
+			return
+		}
+		for _, tok := range strings.Fields(string(out)) {
+			tok = strings.TrimPrefix(tok, "v")
+			if tok != "" && tok[0] >= '0' && tok[0] <= '9' {
+				opencodeVersion = tok
+				return
+			}
+		}
+	})
+	return opencodeVersion
+}
+
+// opencodeMajor returns the integer before the first "." of an OpenCode
+// version such as "2.5.1"; 0 when v is empty or does not start with a number.
+func opencodeMajor(v string) int {
+	major, _, _ := strings.Cut(v, ".")
+	n, err := strconv.Atoi(major)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // Parse decodes one JSONL line. step_start becomes "start" (carrying the

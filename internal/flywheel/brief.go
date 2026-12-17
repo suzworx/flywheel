@@ -137,6 +137,10 @@ type BriefHeader struct {
 	// winning: the workshop (docs/design/workshops.md) the unit runs in.
 	// flywheel lint checks it against the configured workshops.
 	Workshop string `json:",omitempty"`
+	// Title is the `title:` line trimmed, the first one winning: the unit's
+	// one-line name for people (flywheel explain's title, the desktop app).
+	// It is metadata only, never a gate, owns entry or routing input.
+	Title string `json:",omitempty"`
 	// workshopEmpty records an empty workshop: line; flywheel lint reports it.
 	workshopEmpty bool
 	// Stage lists the `stage: <from> -> <to>` lines (issue #781), order kept,
@@ -352,6 +356,10 @@ func ParseBriefHeaderBytes(b []byte) (BriefHeader, error) {
 		case "built-by":
 			if h.BuiltBy == "" {
 				h.BuiltBy = val
+			}
+		case "title":
+			if h.Title == "" {
+				h.Title = val
 			}
 		case "workshop":
 			h.Workshop = strings.ToLower(val)
