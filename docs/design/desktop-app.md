@@ -1,10 +1,19 @@
 # flywheel desktop: requirements
 
 flywheel desktop is the flywheel harness as a desktop app for Windows, macOS and Linux. It
-is an agent app in the family of the Claude Code desktop app, GitHub Copilot and Codex:
-you see your units the way those apps show sessions, watch each worker's run as it
-happens, and plan, dispatch, judge and land work from one window. It is not a terminal
-in a window; `flywheel shell` already covers the terminal.
+is a conversational agent app in the family of the ChatGPT desktop app, the Claude Code
+desktop app and Claude Duet desktop (and, further out, Copilot and Codex): a sidebar of
+units listed the way those apps list chats and sessions, a main pane where each unit reads
+like a conversation (brief, worker turns, gate results, verdicts), and a composer at the
+bottom to plan, dispatch, judge and land work. It is not a terminal in a window;
+`flywheel shell` already covers the terminal.
+
+What to take from the reference apps: the chat-list sidebar with a prominent New button
+and search; one centred, readable column for the conversation (about 760 px wide) with
+generous spacing; a rounded composer pinned to the bottom with a model (worker) picker
+beside it; streaming output that appears as it arrives; a side panel that opens for
+detail (brief, files, evidence) and closes again; quiet chrome, system fonts, light and
+dark themes that follow the OS.
 
 Status: v0 scaffold landed on `feat/desktop-app` (a terminal-styled window over
 `ShellData`). This document is the target for v1.
