@@ -8,7 +8,7 @@ With `workshops` configured ([features](features.md#product-lines-and-staffing))
 `--once` floor print a `workshops` section after the product lines: one row per workshop with its
 budget, `items <n>[/<wip>]` (the items whose latest `transferred` event moved them there), the
 units in flight whose brief names it, its `skipped` and `escapes` counts, ` OVER WIP` when its
-items exceed its `wip` limit (rule W4), then the item ids. `--json` carries the same as
+items exceed its `wip` limit (rule WS4), then the item ids. `--json` carries the same as
 `workshops`.
 
 ## The screen

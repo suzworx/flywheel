@@ -103,24 +103,27 @@ Support shops, which serve every workshop and own no items:
 
 The workshop rules extend T1-T10 the same way: commands refuse, `flywheel verify` checks.
 
-- **W1. Transfers only.** An item enters a workshop only through a `transferred` event from the
+- **WS1. Transfers only.** An item enters a workshop only through a `transferred` event from the
   previous one, naming the artifact hash and passing exit readings recorded after the artifact
   last changed. A changed artifact needs an `amended` event and fresh readings.
-- **W2. Skips are recorded.** A workshop may be skipped for an item (a typo fix needs no
+- **WS2. Skips are recorded.** A workshop may be skipped for an item (a typo fix needs no
   Design) only by a `skipped` event with a reason, written by the lead. Line policy can make
   skips default per item size (see Sizes).
-- **W3. Independence per workshop.** The critic is not the designer; the tester is not any of
+- **WS3. Independence per workshop.** The critic is not the designer; the tester is not any of
   the item's builders; the inspector is not the builder (T4); the marketer's evidence is not
   self-reported. Same session check as T4, keyed by workshop role.
-- **W4. Pull, not push.** Each workshop has a WIP limit; a transfer into a full workshop
+- **WS4. Pull, not push.** Each workshop has a WIP limit; a transfer into a full workshop
   queues. A workshop whose queue grows is the bottleneck the factory view shows first.
-- **W5. Escapes route back.** A failure found downstream records an `escape` event naming the
+- **WS5. Escapes route back.** A failure found downstream records an `escape` event naming the
   workshop whose gauges should have caught it. An open escape blocks that workshop's next
   transfer of the same kind until Feedback records a corrective action (as T7 does for
   nonconformances).
-- **W6. Human gates are fixed and few.** The owner decides only at: user-visible design
+- **WS6. Human gates are fixed and few.** The owner decides only at: user-visible design
   approval, release publish, outward marketing publish, and sensitive domains (T6). Everything
   else is decided by the lead or the gauges, so the owner is paged by policy, not by habit.
+
+The workshop rules are WS1-WS6 so they never collide with the verify rule that forbids the
+withdrawal of a live attempt ([PROTOCOL](../PROTOCOL.md) section 2) (issue #1043).
 
 ## The 15-minute takt
 
@@ -145,7 +148,7 @@ So the gauges are not the problem. The worker's build time and the lead's attent
 | Workshop | Budget | How it fits |
 | --- | --- | --- |
 | Intake + Planning | 2 min | a request template and a spec template; the lead fills, a script checks; acceptance criteria are written as commands |
-| Design | 2 min, in parallel with Test design | only the delta: a contract diff, the copy keys, one mock; the critic runs in parallel and does not block unless it finds a W6 issue |
+| Design | 2 min, in parallel with Test design | only the delta: a contract diff, the copy keys, one mock; the critic runs in parallel and does not block unless it finds a WS6 issue |
 | Test design | 2 min, in parallel with Design | red tests from the criteria, one worker, a red-first gate |
 | Build | 5 min | units sliced to fit 5 min (see below), all in parallel, each in its own worktree |
 | QC | 2 min | gauges (seconds), an automatic inspector on the gauge evidence; the lead samples after delivery, off the path |
@@ -168,7 +171,7 @@ items that can, each shipping on its own.
   first-pass yield per model.
 - **No human or lead on the path.** Inspection on the path is automatic (gauges plus a
   cheap inspector reading their evidence); the lead's review is a sample after delivery and
-  becomes a W5 escape if it finds something. W6's owner gates are scheduled outside the takt:
+  becomes a WS5 escape if it finds something. WS6's owner gates are scheduled outside the takt:
   user-visible design is approved before the item starts, and publishing happens after
   delivery to a preview.
 - **Templates for every artifact.** Request, spec, design delta, test pack, release note:
@@ -180,7 +183,7 @@ items that can, each shipping on its own.
 ## Sizes
 
 Not every item visits every workshop. The size, set in Intake, picks the default route, and
-W2 records any change. Every size fits the 15-minute takt; a feature that does not is split into
+WS2 records any change. Every size fits the 15-minute takt; a feature that does not is split into
 changes that ship one by one behind a flag:
 
 | Size | Example | Route |
@@ -297,7 +300,7 @@ Each phase is usable on its own and measured before the next.
    Run P1-P6 and measure them as above.
 2. **Record.** `workshops` config, `transferred`/`skipped`/`escape` events, the factory view
    row. No refusals yet; `flywheel verify` warns.
-3. **Enforce.** W1-W6 in `verify` and the commands, the way T1-T10 are enforced.
+3. **Enforce.** WS1-WS6 in `verify` and the commands, the way T1-T10 are enforced.
 4. **Generalize.** Lift what the pilots proved into the default `workshops` config,
    `flywheel init` and the generic skills; leave product facts in the overlays; document the
    route for a new project in the quickstart.
