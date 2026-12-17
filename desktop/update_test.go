@@ -489,3 +489,205 @@ func TestDownloadUpdateExtractsAndIsReady(t *testing.T) {
 	assertContent(t, filepath.Join(dir, names[0]), "new-desktop")
 	assertContent(t, filepath.Join(dir, names[1]), "new-cli")
 }
+
+func TestUpdateStatusAutoCheckFailureIsNotAnError(t *testing.T) {
+	// not parallel: mutates version, updateAPIBase and the shared update state
+	setVersion(t, "0.1.0")
+	resetUpdate()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	setBase(t, srv.URL)
+
+	a := NewApp("", "flywheel", time.Now)
+	a.settingsDir = t.TempDir()
+
+	info, err := a.UpdateStatus()
+	if err != nil {
+		t.Fatalf("automatic check failure returned an error: %v", err)
+	}
+	if info.State != stateError || info.Error == "" {
+		t.Errorf("info = %+v, want state error with an Error", info)
+	}
+	s, _ := LoadSettings(a.settingsDir)
+	if !s.LastUpdateCheck.IsZero() {
+		t.Errorf("LastUpdateCheck recorded after a failed automatic check: %v", s.LastUpdateCheck)
+	}
+
+	if _, err := a.CheckForUpdate(); err == nil {
+		t.Error("CheckForUpdate: want the error on a failed check")
+	}
+}
+
+func TestSwapExecutablesMissingCLI(t *testing.T) {
+	t.Parallel()
+	names := executableNames()
+	write := func(dir, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("cli absent installs without backup", func(t *testing.T) {
+		t.Parallel()
+		target, src := t.TempDir(), t.TempDir()
+		write(target, names[0], "old-desktop") // no CLI next to the app
+		write(src, names[0], "new-desktop")
+		write(src, names[1], "new-cli")
+		if err := swapExecutables(target, src); err != nil {
+			t.Fatal(err)
+		}
+		assertContent(t, filepath.Join(target, names[0]), "new-desktop")
+		assertContent(t, filepath.Join(target, names[0]+".old"), "old-desktop")
+		assertContent(t, filepath.Join(target, names[1]), "new-cli")
+		if _, err := os.Stat(filepath.Join(target, names[1]+".old")); !os.IsNotExist(err) {
+			t.Errorf("unexpected %s.old for a file installed with no backup", names[1])
+		}
+	})
+
+	t.Run("desktop must exist", func(t *testing.T) {
+		t.Parallel()
+		target, src := t.TempDir(), t.TempDir()
+		write(target, names[1], "old-cli") // only the CLI, no desktop
+		write(src, names[0], "new-desktop")
+		write(src, names[1], "new-cli")
+		if err := swapExecutables(target, src); err == nil {
+			t.Fatal("swap with the desktop missing: want an error")
+		}
+		if _, err := os.Stat(filepath.Join(target, names[0])); !os.IsNotExist(err) {
+			t.Errorf("desktop was installed despite a missing current file")
+		}
+		assertContent(t, filepath.Join(target, names[1]), "old-cli")
+	})
+}
+
+func TestDownloadUpdateWhileDownloading(t *testing.T) {
+	// not parallel: mutates version, updateAPIBase and the shared update state
+	setVersion(t, "0.1.0")
+	resetUpdate()
+	latest := "0.2.0"
+	assetName := updateAssetName(latest)
+	assetBody := buildAsset(t)
+	checksums := sha256Hex(assetBody) + "  " + assetName + "\n"
+
+	release := make(chan struct{})
+	assetStarted := make(chan struct{})
+	var hits atomic.Int64
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			json.NewEncoder(w).Encode(map[string]any{
+				"tag_name": "v" + latest,
+				"html_url": "https://github.com/suzworx/flywheel/releases/tag/v" + latest,
+				"body":     "notes",
+				"assets": []map[string]any{
+					{"name": assetName, "browser_download_url": srv.URL + "/" + assetName, "size": len(assetBody)},
+					{"name": "desktop-checksums.txt", "browser_download_url": srv.URL + "/desktop-checksums.txt", "size": len(checksums)},
+				},
+			})
+		case "/desktop-checksums.txt":
+			w.Write([]byte(checksums))
+		case "/" + assetName:
+			if hits.Add(1) == 1 {
+				close(assetStarted)
+			}
+			<-release
+			w.Write(assetBody)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	setBase(t, srv.URL)
+
+	a := NewApp("", "flywheel", time.Now)
+	a.settingsDir = t.TempDir()
+
+	if _, err := a.CheckForUpdate(); err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		info UpdateInfo
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		info, err := a.DownloadUpdate()
+		done <- result{info, err}
+	}()
+
+	select {
+	case <-assetStarted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("first download never reached the asset")
+	}
+
+	info, err := a.DownloadUpdate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.State != stateDownloading {
+		t.Errorf("second DownloadUpdate state = %q, want %q", info.State, stateDownloading)
+	}
+	if hits.Load() != 1 {
+		t.Errorf("second DownloadUpdate started another download: %d asset hits", hits.Load())
+	}
+
+	close(release)
+	res := <-done
+	if res.err != nil {
+		t.Fatalf("first DownloadUpdate: %v", res.err)
+	}
+	if res.info.State != stateReady {
+		t.Errorf("first DownloadUpdate = %+v, want state ready", res.info)
+	}
+}
+
+func TestSettingsPreserveOtherFields(t *testing.T) {
+	// not parallel: SetUpdateChecks mutates the shared update state
+	resetUpdate()
+	a := NewApp("", "flywheel", time.Now)
+	a.settingsDir = t.TempDir()
+	proj := t.TempDir()
+
+	// turn checks off, then remember a project: UpdateChecks stays off
+	if _, err := a.SetUpdateChecks(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SwitchProject(proj); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSettings(a.settingsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.UpdateChecks == nil || *s.UpdateChecks {
+		t.Errorf("UpdateChecks lost after switching project: %+v", s.UpdateChecks)
+	}
+	if s.Last != proj || len(s.Recent) == 0 {
+		t.Errorf("Last/Recent not recorded: last=%q recent=%v", s.Last, s.Recent)
+	}
+
+	// the reverse: switch to another project, then change checks; Last and Recent stay
+	proj2 := t.TempDir()
+	if _, err := a.SwitchProject(proj2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetUpdateChecks(true); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = LoadSettings(a.settingsDir)
+	if s.Last != proj2 {
+		t.Errorf("Last lost after SetUpdateChecks: %q", s.Last)
+	}
+	if len(s.Recent) < 2 {
+		t.Errorf("Recent lost after SetUpdateChecks: %v", s.Recent)
+	}
+	if s.UpdateChecks == nil || !*s.UpdateChecks {
+		t.Errorf("UpdateChecks not set on: %+v", s.UpdateChecks)
+	}
+}

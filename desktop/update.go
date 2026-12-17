@@ -247,7 +247,12 @@ func (a *App) checkLocked() (UpdateInfo, error) {
 	}
 	rel, err := fetchRelease()
 	if err != nil {
-		update.info = UpdateInfo{Current: version, State: stateError, Error: err.Error()}
+		// Keep whatever the last check learned; only mark the state and the error.
+		info := update.info
+		info.Current = version
+		info.State = stateError
+		info.Error = err.Error()
+		update.info = info
 		return update.info, err
 	}
 	update.release = rel
@@ -301,7 +306,10 @@ func (a *App) UpdateStatus() (UpdateInfo, error) {
 	s, _ := LoadSettings(a.settingsDir)
 	if checksOn(s) && a.now().Sub(s.LastUpdateCheck) > updateInterval {
 		if _, err := a.checkLocked(); err != nil {
-			return update.info, err
+			// An automatic check failing (offline, GitHub down) must not surface as an
+			// error banner: report the state and let the next poll retry. LastUpdateCheck
+			// was not recorded, so the next poll still counts as stale.
+			return a.snapshotLocked(), nil
 		}
 	}
 	return a.snapshotLocked(), nil
@@ -327,21 +335,40 @@ func (a *App) SetUpdateChecks(on bool) (UpdateInfo, error) {
 // DownloadUpdate downloads and verifies the asset for this platform, then extracts it.
 func (a *App) DownloadUpdate() (UpdateInfo, error) {
 	update.mu.Lock()
-	defer update.mu.Unlock()
 	if version == "dev" {
 		update.info = UpdateInfo{Current: version, State: stateDev}
-		return update.info, nil
+		info := update.info
+		update.mu.Unlock()
+		return info, nil
+	}
+	if update.info.State == stateDownloading {
+		info := a.snapshotLocked()
+		update.mu.Unlock()
+		return info, nil
 	}
 	if update.release == nil {
 		if _, err := a.checkLocked(); err != nil {
-			return update.info, err
+			info := update.info
+			update.mu.Unlock()
+			return info, err
 		}
 	}
 	if !update.info.Available {
-		return a.snapshotLocked(), nil
+		info := a.snapshotLocked()
+		update.mu.Unlock()
+		return info, nil
 	}
 	update.info.State = stateDownloading
-	ready, err := a.downloadLocked()
+	update.info.Error = ""
+	rel := update.release
+	update.mu.Unlock()
+
+	// The download and extraction can take minutes; do them without the lock so
+	// UpdateStatus and SetUpdateChecks stay responsive.
+	ready, err := a.download(rel)
+
+	update.mu.Lock()
+	defer update.mu.Unlock()
 	if err != nil {
 		update.info.State = stateError
 		update.info.Error = err.Error()
@@ -358,10 +385,10 @@ func (a *App) updateDir(version string) string {
 	return filepath.Join(a.settingsDir, "updates", version)
 }
 
-// downloadLocked fetches the asset, verifies its checksum and extracts it; returns the
-// ready path (the extracted directory, or the dmg file on macOS). The lock is held.
-func (a *App) downloadLocked() (string, error) {
-	rel := update.release
+// download fetches the asset for rel, verifies its checksum and extracts it; returns the
+// ready path (the extracted directory, or the dmg file on macOS). It runs without holding
+// update.mu.
+func (a *App) download(rel *releaseInfo) (string, error) {
 	name := updateAssetName(rel.version)
 	asset, ok := rel.asset(name)
 	if !ok {
@@ -571,7 +598,9 @@ func writeExtracted(dir, name string, r io.Reader) error {
 }
 
 // swapExecutables moves the two new executables in srcDir over the ones in targetDir,
-// keeping each current file as <name>.old; a failed step rolls back what was moved.
+// keeping each current file as <name>.old; a failed step rolls back what was moved. The
+// CLI (names[1]) may be absent next to the app (it can live on PATH); it is then installed
+// with no backup. flywheel-desktop itself (names[0]) must be present.
 func swapExecutables(targetDir, srcDir string) error {
 	names := executableNames()
 	type step struct{ cur, backup string }
@@ -579,10 +608,12 @@ func swapExecutables(targetDir, srcDir string) error {
 	rollback := func() {
 		for i := len(done) - 1; i >= 0; i-- {
 			_ = os.Remove(done[i].cur)
-			_ = os.Rename(done[i].backup, done[i].cur)
+			if done[i].backup != "" {
+				_ = os.Rename(done[i].backup, done[i].cur)
+			}
 		}
 	}
-	for _, name := range names {
+	for i, name := range names {
 		newf := filepath.Join(srcDir, name)
 		if _, err := os.Stat(newf); err != nil {
 			rollback()
@@ -590,6 +621,25 @@ func swapExecutables(targetDir, srcDir string) error {
 		}
 		cur := filepath.Join(targetDir, name)
 		backup := cur + ".old"
+		_, statErr := os.Stat(cur)
+		if statErr != nil && !os.IsNotExist(statErr) {
+			rollback()
+			return fmt.Errorf("check %s: %w", cur, statErr)
+		}
+		if os.IsNotExist(statErr) {
+			// No current file to back up: install straight over it. The app itself must
+			// still be there, so this is only allowed for the CLI.
+			if i == 0 {
+				rollback()
+				return fmt.Errorf("current %s is missing", name)
+			}
+			done = append(done, step{cur: cur, backup: ""})
+			if err := moveFile(newf, cur); err != nil {
+				rollback()
+				return fmt.Errorf("install %s: %w", cur, err)
+			}
+			continue
+		}
 		if err := os.Rename(cur, backup); err != nil {
 			rollback()
 			return fmt.Errorf("back up %s: %w", cur, err)
