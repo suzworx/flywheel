@@ -129,6 +129,7 @@ The site renders all of these: **[suzworx.github.io/flywheel](https://suzworx.gi
   — the approved k9s-style design for `flywheel factory`, each screen marked shipped, building or
   planned.
 - [HUMAN.md](HUMAN.md) — leading the agents yourself from the terminal.
+- [Desktop](docs/desktop.md) — the flywheel harness as a desktop window.
 - Design docs:
   - [Autonomous shipping](docs/design/autonomous-shipping.md) — the factory model, the required
     events, the poka-yoke transition rules, and the enforcement layers.
