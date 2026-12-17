@@ -1881,8 +1881,10 @@ working exactly as before.
   tool call. With no readable run file it stays `outside` (issue #1039).
   When the unit runs in its own worktree (its `workdir` differs from the main checkout), a changed
   path in the main checkout outside `owns:` is the lead's tree, not the worker's: it is attributed
-  `"<main>: <path> -> lead (main checkout)"` and the owns check passes, unless a run file names its
-  absolute path, which keeps it `outside`. A unit that ran in the main checkout keeps the rule above.
+  `"<main>: <path> -> lead (main checkout)"` and the owns check passes. The attribution needs
+  readable run files that do not name the path's absolute form: a run file that names it keeps it
+  `outside`, and with no readable run file it stays `outside` too, like the sibling rule (it fails
+  closed). A unit that ran in the main checkout keeps the rule above.
 
 ### `inspected`
 - Written by: the CLI only, via `flywheel inspect <task> --verdict ... --session ...`.
