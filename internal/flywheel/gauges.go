@@ -720,6 +720,9 @@ func measureGate(dir, wd, task, attempt, tree, commit, base string, owns []strin
 // A sibling path nothing else attributes is attributed "<worktree path>:
 // <path> -> not in the unit's runs" when the unit has readable run files and
 // none names its absolute path (issue #1039); with none it stays outside.
+// When the unit runs in its own worktree, a change in the main checkout is
+// the lead's tree, not the worker's: it is attributed "<main>: <path> -> lead
+// (main checkout)" unless a run file names its absolute path (issue #1039).
 func finishValidate(dir, wd, task, attempt, tree, commit string, owns, needsState []string, events []Event, res GaugeResult) (GaugeResult, error) {
 	unitBase, intRef := dispatchBase(events, task, attempt), ""
 	if unitBase != "" {
@@ -791,7 +794,15 @@ func finishValidate(dir, wd, task, attempt, tree, commit string, owns, needsStat
 						attributed = append(attributed, wtPath+": "+p+" -> "+landedOwner)
 						continue
 					}
-					if named, ok := unitNames(filepath.Join(wtPath, p)); ok && !named {
+					// The main checkout of a worktree unit is the lead's tree while
+					// the unit runs in its own (issue #1039). Only a worker that
+					// named its absolute path in a run file keeps it outside.
+					named, namedOK := unitNames(filepath.Join(wtPath, p))
+					if !samePath(wd, dir) && samePath(wtPath, dir) && !(namedOK && named) {
+						attributed = append(attributed, wtPath+": "+p+" -> lead (main checkout)")
+						continue
+					}
+					if namedOK && !named {
 						attributed = append(attributed, wtPath+": "+p+" -> not in the unit's runs")
 						continue
 					}
