@@ -11,7 +11,7 @@
 
   // ?fast (preview only) refreshes every 3 s to test the conversation under churn
   const UNITS_MS = /[?&]fast/.test(location.search) ? 3000 : 4000, TURNS_MS = 2000, COST_MS = 20000, PAGE = 40;
-const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, then every six hours
+  const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, then every six hours
   const GROUPS = [["needs-you", "Needs you"], ["in-flight", "In flight"], ["in-review", "Sent back"], ["landed-today", "Landed today"], ["earlier", "Earlier"]];
   const STAGES = ["Intake", "Planning", "Design", "Test design", "Build", "QC", "Delivery"];
   const BUDGET = { Intake: 60, Planning: 60, Design: 120, "Test design": 120, Build: 300, QC: 120, Delivery: 120 };
@@ -293,6 +293,23 @@ const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, t
     if (!f) return null;
     const g = (re) => (String(f.line).match(re) || [])[1];
     return { e: f, steps: g(/steps=(\d+)/), cost: g(/cost=\$([\d.]+)/), rc: g(/rc=(-?\d+)/), reason: g(/reason=([\w-]+)/) || "", wrote: g(/wrote (\d+) files?/), note: f.note || "" };
+  }
+  // a signal's name in plain words; the ledger records the machine name, the window explains it
+  function signalWords(name) {
+    return { "no-plan": "skipped the plan step", "off-course": "worked outside its files", "permission-denied": "tried a command the policy blocks", "no-writes": "changed no files" }[name] || name;
+  }
+  // the unit's untriaged signals, from its timeline's signal events; the note is the finished
+  // event's, when that attempt recorded one
+  function signalsOf(u) {
+    const out = [];
+    for (const e of (u && u.timeline) || []) {
+      if (e.kind !== "signal") continue;
+      const name = String(e.line || "").replace(/^signal\s+/, "").split(/\s+on\s+/)[0].trim();
+      if (!name) continue;
+      const fin = finishedOf(segFor(u, e.attempt));
+      out.push({ attempt: e.attempt, name, words: signalWords(name), note: fin ? fin.note : "" });
+    }
+    return out;
   }
   function startFailure(fin) {
     if (!fin) return null;
@@ -894,16 +911,21 @@ const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, t
     const label = titleOf(unitById(id)) || id;
     const r = await safe(action + " " + id, () => call("Act", action, id, arg || ""));
     const L = owner || local(id);
+    const triage = action === "land" && r && r.code !== 0 && /T9/.test(String(r.output || "")) && /untriaged/.test(String(r.output || ""));
     if (r && action === "dispatch") {
       // a background start: no exit code to show; the unit's real state follows from Units()
       if (r.code === 0) { L.items.push({ kind: "started", worker: arg, at: Date.now() }); toast("Started " + label + " on " + workerLabel(arg), "", S.route.id === id ? null : ["Open", () => openUnit(id)]); }
       else { L.items.push({ kind: "result", label: action + " " + id, ...r, at: Date.now() }); banner("Dispatch " + id + " did not start: " + (String(r.output || "").trim().split("\n").pop() || "exit " + r.code)); }
-    } else if (r) {
+    } else if (r && !triage) {
       L.items.push({ kind: "result", label: action + " " + id, ...r, at: Date.now() });
       if (r.code !== 0) banner(action + " " + id + " exited " + r.code + (r.output ? ": " + String(r.output).trim().split("\n").pop() : ""));
       else if (action === "land") toast(landedText(id), "", S.route.id === id ? null : ["Open", () => openUnit(id)]);
       else if (action === "accept") { L.ui.justAccepted = Date.now(); toast("Accepted " + label + " · land when you are ready"); }
       else toast({ validate: "Measured the checks of ", sendBack: "Sent back ", accept: "Accepted " }[action] + label);
+    } else if (triage) {
+      // land refused on untriaged signals (T9): ask for a written reason, not an error
+      L.ui.landTriage = true;
+      refreshView();
     }
     // the service drops its cache on writes: read the new state now, not at the next poll
     await refresh();
@@ -1240,6 +1262,28 @@ const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, t
     if (accepted) return { kind: ready ? "land" : "unmeasured", accepted: true };
     return { kind: ready ? "verdict" : "unmeasured" };
   }
+  // Land refused on untriaged signals (T9): list each signal and land only with a written
+  // reason, which the ledger records. The list and its notes come from the timeline's signals.
+  function landTriagePanel(u) {
+    const id = u.task; const L = local(id);
+    const sigs = signalsOf(u);
+    const panel = h("div", { class: "panel verdict" },
+      h("div", null, h("b", null, "Land waits on untriaged signals."), " " + plural(sigs.length, "signal") + " the worker left untriaged. Land only with a written reason."),
+      h("ul", { class: "faillist" }, sigs.map((s) => h("li", null,
+        h("b", null, attLabel(s.attempt)), " · " + s.words, s.note ? h("span", { class: "muted" }, " — " + s.note) : null))));
+    const ta = h("textarea", { class: "field", "aria-label": "Why is it safe to land?", placeholder: "Why is it safe to land?" });
+    ta.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); L.ui.landTriage = false; refreshView(); } });
+    panel.append(h("div", { class: "sendback" }, ta, h("div", { class: "acts-row" },
+      h("button", { class: "btn pri", type: "button", onclick: async () => {
+        const reason = (ta.value || "").trim();
+        if (!reason) { ta.focus(); ta.setAttribute("aria-invalid", "true"); return; }
+        L.ui.landTriage = false;
+        await act("land", id, reason);
+      } }, "Land with this reason"),
+      h("button", { class: "linkbtn", type: "button", onclick: () => { L.ui.landTriage = false; refreshView(); } }, "Cancel"))));
+    setTimeout(() => ta.focus(), 0);
+    return panel;
+  }
   function verdictItems(u, lu, seg) {
     const id = u.task; const L = local(id); const v = verdictState(u, lu, seg);
     if (v.kind === "none" || v.kind === "failed") return [];
@@ -1261,6 +1305,7 @@ const UPDATE_MS = 6 * 3600 * 1000; // check for a new version once after load, t
     if (v.kind === "unmeasured") return [h("div", { class: "panel verdict" }, h("div", null, h("b", null, "Checks not measured yet."), " Measure them before you judge; Accept and Land wait for the result."),
       h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: () => act("validate", id, "") }, "Measure the checks"), h("button", { class: "btn", type: "button", onclick: () => openDiff(id) }, "View diff")))];
     if (v.kind === "land") {
+      if (L.ui.landTriage) return [landTriagePanel(u)];
       const panel = h("div", { class: "panel verdict" + (L.ui.justAccepted && Date.now() - L.ui.justAccepted < 1500 ? " accepted-anim" : "") });
       if (L.ui.confirmLand) panel.append(h("div", null, h("b", null, "Land " + titleOf(u) + "?"), " This merges it and records the landing in the ledger."),
         h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: async () => { L.ui.confirmLand = false; await act("land", id, ""); } }, "Land now"),

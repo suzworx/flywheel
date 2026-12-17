@@ -24,6 +24,7 @@ const desktopSession = "desktop"
 //   - accept: flywheel inspect <id> --verdict pass --session desktop;
 //   - sendBack: flywheel inspect <id> --verdict rework --note <arg> --session desktop;
 //   - land: flywheel land <id> --merge (from the unit's worktree through the local queue);
+//     with a reason, flywheel land <id> --merge --allow-untriaged <reason> (T9);
 //   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output;
 //   - evidence: flywheel explain <id> --evidence <arg>, read-only: one gate log in Output.
 func (a *App) Act(action, id, arg string) (Result, error) {
@@ -71,7 +72,10 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 		}
 		return a.do(dir, 10*time.Minute, "inspect", id, "--verdict", "rework", "--note", arg, "--session", desktopSession)
 	case "land":
-		return a.do(dir, time.Hour, "land", id, "--merge")
+		if strings.TrimSpace(arg) == "" {
+			return a.do(dir, time.Hour, "land", id, "--merge")
+		}
+		return a.do(dir, time.Hour, "land", id, "--merge", "--allow-untriaged", arg)
 	}
 	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land, diff or evidence)", action)
 }

@@ -142,8 +142,9 @@ When a worker finishes, the unit waits for your verdict: **Accept**, or **Send b
 A send-back saves your note, and the next dispatch resumes the worker with it. If a check failed,
 Accept and Land are blocked and the window names the failing check; you can measure again or send
 back. A worker that never started shows its error and a **Dispatch again** button. Land asks for
-confirmation first. A worker picker sits in the composer, next to a box to message the lead about
-the unit.
+confirmation first. When signals are untriaged, the window lists them and lands only with a
+written reason. The ledger records that reason. A worker picker sits in the composer, next to a
+box to message the lead about the unit.
 
 ### The line
 

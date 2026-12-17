@@ -119,6 +119,11 @@
       const cost = (u.cost / u.attempts.length).toFixed(4);
       if (last && u.phase === "failed") { push(2, "finished", "finished " + a + " rc=1 reason=start-failed steps=0 cost=$0.0000 wrote 0 files", a); ev[ev.length - 1].note = 'start opencode: exec: "opencode": executable file not found in %PATH%'; return; }
       push(170, "finished", "finished " + a + " rc=0 reason=stop steps=" + steps + " cost=$" + cost + " wrote " + u.files.length + " files", a);
+      if (u.id === "claim-effort" && last) {
+        ev[ev.length - 1].note = "permission denied: Bash: deny (git push)";
+        push(4, "signal", "signal permission-denied on " + a, a);
+        push(2, "signal", "signal no-plan on " + a, a);
+      }
       const failGate = !last ? 2 : -1;
       u.gates.forEach((g, i) => push(i ? 1 : 15, "validated", "gate " + (i + 1) + ": " + (i === failGate ? "fail rc=1" : "pass") + " in " + durs[i % 9] + "ms tree e69b48" + k + " (.flywheel/evidence/" + u.id + "/" + a + "/gate-" + (i + 1) + ".log)", a));
       push(2, "owns_checked", last && u.ownsFail ? "owns check: fail: files outside the brief: internal/flywheel/state.go" : "owns check: ok", a);
@@ -384,7 +389,15 @@
         u.notes.r2 = arg;
         return result(["flywheel", "inspect", id, "--verdict", "rework", "--note", arg, "--session", "desktop"], "inspected rework: " + arg);
       }
-      if (action === "land") { Object.assign(u, { phase: "landed", commit: "a41c9e0" }); return result(["flywheel", "land", id, "--merge"], "landed a41c9e0 tree 7d1f02aa"); }
+      if (action === "land") {
+        if (id === "claim-effort" && !u.allowUntriaged && !arg) {
+          return result(["flywheel", "land", id, "--merge"], "flywheel land: T9: task claim-effort has 2 untriaged signal(s) (r1 permission-denied, r1 no-plan); triage them with flywheel feedback add --task claim-effort ... --signals <signal>, or land with --allow-untriaged <reason>", 6);
+        }
+        u.allowUntriaged = true;
+        Object.assign(u, { phase: "landed", commit: "a41c9e0" });
+        const argv = ["flywheel", "land", id, "--merge"]; if (arg) argv.push("--allow-untriaged", arg);
+        return result(argv, "landed a41c9e0 tree 7d1f02aa");
+      }
       return fail("unknown action " + action);
     },
     Stop: () => { stopped = true; return delay({ argv: ["stop"], output: "stopped", code: 0, millis: 5 }); },

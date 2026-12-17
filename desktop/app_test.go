@@ -394,6 +394,7 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 		{"accept", "", `args=["inspect" "demo" "--verdict" "pass" "--session" "desktop"]`},
 		{"sendBack", "fix the test", `args=["inspect" "demo" "--verdict" "rework" "--note" "fix the test" "--session" "desktop"]`},
 		{"land", "", `args=["land" "demo" "--merge"]`},
+		{"land", "the signal is triaged", `args=["land" "demo" "--merge" "--allow-untriaged" "the signal is triaged"]`},
 		{"diff", "", `args=["explain" "demo" "--diff"]`},
 		{"evidence", ".flywheel/evidence/demo/r1/gate-1.log", `args=["explain" "demo" "--evidence" ".flywheel/evidence/demo/r1/gate-1.log"]`},
 	}
