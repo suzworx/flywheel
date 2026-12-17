@@ -3,6 +3,7 @@ package browser
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -10,6 +11,17 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestBrowserSecretFieldRefused(t *testing.T) {
+	t.Parallel()
+	err := secretFieldError("e3")
+	if !errors.Is(err, ErrRefused) {
+		t.Errorf("secretFieldError = %v, want it to wrap ErrRefused", err)
+	}
+	if want := "type into e3: refused, it is a password field (flywheel never types passwords)"; err.Error() != want {
+		t.Errorf("secretFieldError text = %q, want %q", err.Error(), want)
+	}
+}
 
 func TestParseStep(t *testing.T) {
 	t.Parallel()

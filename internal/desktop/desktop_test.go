@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -59,6 +60,17 @@ func TestGuardInput(t *testing.T) {
 	}
 	if err := GuardInput(fakeBackend{}); err != nil {
 		t.Errorf("GuardInput(no foreground) = %v, want nil", err)
+	}
+}
+
+func TestDesktopGuardInputRefused(t *testing.T) {
+	t.Parallel()
+	err := GuardInput(fakeBackend{fg: Window{ID: 1, Title: "Inbox", Exe: "msedge.exe"}})
+	if !errors.Is(err, ErrRefused) {
+		t.Errorf("GuardInput(browser) = %v, want it to wrap ErrRefused", err)
+	}
+	if err != nil && !strings.HasPrefix(err.Error(), `refused: the foreground window "Inbox" is a browser`) {
+		t.Errorf("GuardInput(browser) text = %q, want the refusal text unchanged", err.Error())
 	}
 }
 
