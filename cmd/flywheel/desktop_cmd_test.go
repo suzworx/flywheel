@@ -228,7 +228,7 @@ func TestDesktopCommands(t *testing.T) {
 		if f.clicked != nil {
 			t.Errorf("click reached the backend with a browser in front: %v", f.clicked)
 		}
-		assertDesktopEvent(t, dir, "click 10 20", 1)
+		assertDesktopEvent(t, dir, "click 10 20", 6)
 	})
 
 	t.Run("no desktop backend", func(t *testing.T) {

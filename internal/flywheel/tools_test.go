@@ -104,3 +104,27 @@ func TestRecordTool(t *testing.T) {
 		t.Errorf("desktop event = %+v, want a desktop step with rc 0", desk)
 	}
 }
+
+func TestRecordToolRC(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := RecordToolRC(dir, "browser", "B1", "S1", "type e3 x", 6, errors.New("type into e3: refused\nmore")); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecordToolRC(dir, "desktop", "B1", "S1", "click 1 2", 6, nil); err != nil {
+		t.Fatal(err)
+	}
+	evs, err := ReadEvents(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 2 {
+		t.Fatalf("got %d events, want 2", len(evs))
+	}
+	if e := evs[0]; e.RC == nil || *e.RC != 6 || e.Reason != "type into e3: refused" {
+		t.Errorf("refused event = %+v, want rc 6 and reason %q", e, "type into e3: refused")
+	}
+	if e := evs[1]; e.RC == nil || *e.RC != 0 || e.Reason != "" {
+		t.Errorf("nil-err event = %+v, want rc 0 and no reason", e)
+	}
+}

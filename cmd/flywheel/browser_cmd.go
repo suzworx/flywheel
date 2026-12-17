@@ -60,8 +60,9 @@ func browserUsage(w io.Writer) {
 
 // browserMain runs one browser command and returns the exit code: 0 ok, 1 a
 // step, the browser or the state failed, 2 usage (a bad step or script, no
-// --task), 6 the unit's brief does not grant the browser. Every step is
-// recorded in the ledger before its error is reported.
+// --task), 6 the unit's brief does not grant the browser or a rule refuses a
+// step (a secret field). Every step is recorded in the ledger before its error
+// is reported.
 func browserMain(args []string, stdout, stderr io.Writer) int {
 	fs, o := browserFlags()
 	pos, err := parseArgs(fs, args)
@@ -171,14 +172,18 @@ func runSteps(do func(browser.Step) (string, error), dir string, o *browserOptio
 			fmt.Fprintf(stdout, "> %s\n", note)
 		}
 		out, stepErr := do(s)
-		if err := flywheel.RecordTool(dir, "browser", o.task, o.session, note, stepErr); err != nil {
+		rc := 1
+		if errors.Is(stepErr, browser.ErrRefused) {
+			rc = 6
+		}
+		if err := flywheel.RecordToolRC(dir, "browser", o.task, o.session, note, rc, stepErr); err != nil {
 			fmt.Fprintf(stderr, "flywheel browser: %v\n", err)
 			code = 1
 			break
 		}
 		if stepErr != nil {
 			fmt.Fprintf(stderr, "flywheel browser: %v\n", stepErr)
-			code = 1
+			code = rc
 			break
 		}
 		if out != "" {
@@ -313,6 +318,16 @@ func browserLent(dir string, o *browserOptions, steps []browser.Step, echo bool,
 	return runSteps(do, dir, o, steps, echo, stdout, stderr)
 }
 
+// lentError is the lent tab's error msg. The extension refuses a secret field
+// with "refused: ..."; that keeps its text and wraps browser.ErrRefused, so the
+// step exits 6.
+func lentError(msg string) error {
+	if strings.HasPrefix(msg, "refused") {
+		return fmt.Errorf("%w%s", browser.ErrRefused, strings.TrimPrefix(msg, "refused"))
+	}
+	return errors.New(msg)
+}
+
 // browserLentStep sends one step to the lent tab and waits for its answer. A
 // screenshot's image is written to the file the step names.
 func browserLentStep(bridge string, s browser.Step) (string, error) {
@@ -324,7 +339,7 @@ func browserLentStep(bridge string, s browser.Step) (string, error) {
 		if resp.Error == "" {
 			return "", fmt.Errorf("%s: the lent tab failed", s.Verb)
 		}
-		return "", errors.New(resp.Error)
+		return "", lentError(resp.Error)
 	}
 	if s.Verb == "screenshot" {
 		data, err := base64.StdEncoding.DecodeString(resp.Data)

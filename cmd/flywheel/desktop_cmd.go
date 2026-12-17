@@ -192,11 +192,11 @@ func runDesktopAction(b desktop.Backend, a desktopAction, asJSON bool, stdout io
 	return 0, nil
 }
 
-// finishDesktop records one action in the ledger and reports its error. It
-// returns rc when the action failed, 0 when it succeeded, and 1 when the
-// ledger itself could not be written.
+// finishDesktop records one action in the ledger with rc (6 for a refusal) and
+// reports its error. It returns rc when the action failed, 0 when it
+// succeeded, and 1 when the ledger itself could not be written.
 func finishDesktop(dir string, o *desktopOptions, note string, rc int, err error, stderr io.Writer) int {
-	if rerr := flywheel.RecordTool(dir, "desktop", o.task, o.session, note, err); rerr != nil {
+	if rerr := flywheel.RecordToolRC(dir, "desktop", o.task, o.session, note, rc, err); rerr != nil {
 		fmt.Fprintf(stderr, "flywheel desktop: %v\n", rerr)
 		return 1
 	}

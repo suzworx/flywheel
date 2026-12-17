@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +14,53 @@ import (
 	"github.com/suzworx/flywheel/internal/browser"
 	"github.com/suzworx/flywheel/internal/flywheel"
 )
+
+func TestRefusedBrowserStepExits6(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		err     error
+		code    int
+		wantMsg string
+	}{
+		{"refused", fmt.Errorf("type into e1: %w, it is a password field", browser.ErrRefused), 6, "type into e1: refused"},
+		{"plain", errors.New("type into e1: no such node"), 1, "no such node"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			do := func(browser.Step) (string, error) { return "", c.err }
+			steps := []browser.Step{{Verb: "type", Args: []string{"e1", "secret"}}}
+			var stdout, stderr bytes.Buffer
+			code := runSteps(do, dir, &browserOptions{task: "B1", session: "S1"}, steps, false, &stdout, &stderr)
+			if code != c.code {
+				t.Errorf("runSteps = %d, want %d (stderr %q)", code, c.code, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), c.wantMsg) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), c.wantMsg)
+			}
+			evs, err := flywheel.ReadEvents(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(evs) != 1 || evs[0].RC == nil || *evs[0].RC != c.code {
+				t.Fatalf("events = %+v, want one browser event with rc %d", evs, c.code)
+			}
+		})
+	}
+}
+
+func TestRefusedLentStepWrapsErrRefused(t *testing.T) {
+	t.Parallel()
+	msg := "refused: a password or payment field; flywheel never types into one"
+	if err := lentError(msg); !errors.Is(err, browser.ErrRefused) || err.Error() != msg {
+		t.Errorf("lentError(%q) = %q, want the same text wrapping ErrRefused", msg, err)
+	}
+	if err := lentError("no lent tab"); errors.Is(err, browser.ErrRefused) || err.Error() != "no lent tab" {
+		t.Errorf("lentError(no lent tab) = %v, want a plain error", err)
+	}
+}
 
 // browserLedger returns a ledger dir in which unit B1 is planned on a brief
 // that grants tools: browser when granted is true.

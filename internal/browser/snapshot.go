@@ -3,10 +3,21 @@ package browser
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 )
+
+// ErrRefused marks a step a rule refused, such as typing into a secret field.
+// A refused step exits 6; never retry it.
+var ErrRefused = errors.New("refused")
+
+// secretFieldError is Type's refusal for ref, a password, one-time-code or card
+// field; it wraps ErrRefused.
+func secretFieldError(ref string) error {
+	return fmt.Errorf("type into %s: %w, it is a password field (flywheel never types passwords)", ref, ErrRefused)
+}
 
 // Node is one line of a snapshot: an accessibility node the page exposes,
 // with the ref that click and type take.
@@ -206,7 +217,7 @@ func (b *Browser) Type(ref, text string) error {
 		return fmt.Errorf("type into %s: %w", ref, err)
 	}
 	if IsSecretField(d.Node.Attributes) {
-		return fmt.Errorf("type into %s: refused, it is a password field (flywheel never types passwords)", ref)
+		return secretFieldError(ref)
 	}
 	if err := b.call("DOM.focus", map[string]any{"backendNodeId": id}, nil); err != nil {
 		return fmt.Errorf("type into %s: %w", ref, err)
