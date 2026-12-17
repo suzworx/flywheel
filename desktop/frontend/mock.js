@@ -89,14 +89,14 @@
   function groupOf(u) {
     const s = statusOf(u);
     if (s === "passed") return "needs-you";
-    if (["finished", "blocked", "lost", "failed"].includes(s)) return u.ago < DAY ? (s === "failed" ? "earlier" : "needs-you") : "earlier";
+    if (["finished", "blocked", "lost", "failed"].includes(s)) return u.ago < DAY ? "needs-you" : "earlier";
     if (["planned", "dispatched", "running"].includes(s)) return "in-flight";
     if (s === "needs-correction") return "in-review";
     if (s === "landed" && u.ago < 12 * 3600) return "landed-today";
     return "earlier";
   }
   const lastAttempt = (u) => u.attempts[u.attempts.length - 1] || "";
-  const listUnit = (u) => ({ id: u.id, status: statusOf(u), attempt: lastAttempt(u), model: u.model, verdict: u.verdict, worker: u.worker, owns: u.owns, cost: u.cost, updatedAt: iso(u.ago), group: groupOf(u) });
+  const listUnit = (u) => ({ id: u.id, title: u.title, status: statusOf(u), attempt: lastAttempt(u), model: u.model, verdict: u.verdict, worker: u.worker, owns: u.owns, cost: u.cost, updatedAt: iso(u.ago), group: groupOf(u) });
 
   // ---------------------------------------------------------------- explain
   function explain(u) {
@@ -114,7 +114,7 @@
       if (last && (u.phase === "building")) return;
       const steps = 14 + ((u.id.length * 7 + k * 5) % 30);
       const cost = (u.cost / u.attempts.length).toFixed(4);
-      if (last && u.phase === "failed") { push(160, "finished", "finished " + a + " rc=1 reason=error steps=0 cost=$0.0000 wrote 0 files", a); return; }
+      if (last && u.phase === "failed") { push(2, "finished", "finished " + a + " rc=1 reason=start-failed steps=0 cost=$0.0000 wrote 0 files", a); ev[ev.length - 1].note = 'start opencode: exec: "opencode": executable file not found in %PATH%'; return; }
       push(170, "finished", "finished " + a + " rc=0 reason=stop steps=" + steps + " cost=$" + cost + " wrote " + u.files.length + " files", a);
       const failGate = !last ? 2 : -1;
       u.gates.forEach((g, i) => push(i ? 1 : 15, "validated", "gate " + (i + 1) + ": " + (i === failGate ? "fail rc=1" : "pass") + " in " + durs[i % 9] + "ms tree e69b48" + k + " (.flywheel/evidence/" + u.id + "/" + a + "/gate-" + (i + 1) + ".log)", a));
@@ -237,6 +237,7 @@
   }
 
   // ---------------------------------------------------------------- service
+  let stopped = false;
   let reveal = 4; // theme-tokens turns grow while it is open
   const result = (argv, output, code = 0) => delay({ argv, output, code, millis: 80 + Math.round(rand() * 900) }, 450);
 
@@ -244,13 +245,13 @@
     Units: () => delay(units.map(listUnit)),
     Unit: (id) => { const u = units.find((x) => x.id === id); return u ? delay(explain(u)) : fail("explain " + id + ": no such task"); },
     Factory: () => delay({
-      dir: "suzworx/flywheel", branch: "main", refreshed: new Date().toISOString(), lines: LINES, staffing: { lead: "claude" },
+      dir: ".", repo: "suzworx/flywheel", branch: "main", refreshed: new Date().toISOString(), lines: LINES, staffing: { lead: "claude" },
       units: units.filter((u) => u.ago < 12 * 3600 || !["landed", "rejected", "withdrawn"].includes(u.phase)).map((u) => ({
-        task: u.id, stage: statusOf(u), attempt: lastAttempt(u), model: u.model, steps: 20, last_age: u.ago,
+        task: u.id, stage: statusOf(u), attempt: lastAttempt(u), model: u.model, steps: 20, last_age: u.ago + Math.round((Date.now() - T0) / 1000),
         run_state: u.phase === "building" ? "running" : u.phase === "planned" ? "queued" : u.phase === "failed" ? "failed" : "done",
         station: { planned: "queue", building: "build", finished: "inspect", rework: "measure", failed: "measure", landed: "landed", passed: "land" }[u.phase] || "scrap",
       })),
-      andon: units.filter((u) => u.phase === "failed").map((u) => ({ task: u.id, state: "failed", age: u.ago })),
+      andon: units.filter((u) => u.phase === "failed").map((u) => ({ task: u.id, state: "failed", age: u.ago + Math.round((Date.now() - T0) / 1000) })),
       output: { landed_today: 3, finished: 67, first_pass_rate: 0.66, has_reviews: true, rework: 0.25, tokens: 1668978, cost: 2.07 },
       takt: { elapsed: 682 + Math.round((Date.now() - T0) / 1000), budget: 900 },
       toolroom: { gaps: 1, note: "OpenCode 2.x argv · fixing" },
@@ -259,6 +260,8 @@
     Cost: () => delay({ tasks: units.map((u) => ({ id: u.id, tokens: { input: 40, output: 9800, reasoning: 14000, cache_read: Math.round(u.cost * 1.2e6) + 360000, cache_write: 48000 }, cost: u.cost })), models: [], total: { cost: 2.07 } }),
     Workers: () => delay(["deepseek", "claude-haiku", "default"]),
     Turns: (id, a, offset) => {
+      const fu = units.find((x) => x.id === id);
+      if (fu && fu.phase === "failed" && a === lastAttempt(fu)) return delay({ turns: [], offset: 0 });
       let all = shape(id, a, turnsFor(id, a));
       if (id === "theme-tokens") all = livePages(all);
       let upto = all.length;
@@ -285,7 +288,7 @@
       const owns = (String(body).match(/^owns:\s*(.+)$/m) || [, ""])[1].split(",").map((s) => s.trim().replace(/\s*\(new\)$/, "")).filter(Boolean);
       const gates = (String(body).match(/^gate:\s*(.+)$/gm) || []).map((l) => l.replace(/^gate:\s*/, ""));
       const title = (String(body).match(/^title:\s*(.+)$/m) || [, ""])[1];
-      units.unshift({ id, title, phase: "planned", attempts: [], model: "", worker: "", owns, files: [], gates, cost: 0, ago: 0, notes: {}, verdict: "" });
+      units.unshift({ id, title, phase: "planned", attempts: [], model: "", worker: "", owns, files: [], gates, cost: 0, ago: -Math.round((Date.now() - T0) / 1000), notes: {}, verdict: "" });
       return result(["flywheel", "log", "--task", id, "--kind", "planned", "--brief", ".flywheel/briefs/" + id + ".txt"], "planned " + id + " (" + gates.length + " gates)");
     },
     Act: (action, id, arg) => {
@@ -294,7 +297,7 @@
       if (action === "diff") return result(["flywheel", "explain", id, "--diff"], patchFor(u));
       if (action === "evidence") { const log = gateLog(arg); return log === null ? fail("evidence " + arg + ": not found") : result(["flywheel", "evidence", id, arg], log); }
       if (action === "validate") return result(["flywheel", "validate", id], u.gates.map((g, i) => "gate " + (i + 1) + ": pass  " + g).join("\n") + "\nowns check: ok");
-      u.ago = 0;
+      u.ago = -Math.round((Date.now() - T0) / 1000);
       if (action === "dispatch") {
         const line = LINES.find((l) => l.name === arg) || LINES[2];
         const next = u.attempts.length ? "r" + (u.attempts.length + 1) : "r1";
@@ -313,6 +316,7 @@
       if (action === "land") { Object.assign(u, { phase: "landed", commit: "a41c9e0" }); return result(["flywheel", "land", id, "--merge"], "landed a41c9e0 tree 7d1f02aa"); }
       return fail("unknown action " + action);
     },
-    Run: (command) => result(["flywheel", ...command.split(/\s+/)], command.startsWith("status") ? "units " + units.length + " · in flight 2 · needs you 1 · landed today 3" : "ok"),
+    Stop: () => { stopped = true; return delay({ argv: ["stop"], output: "stopped", code: 0, millis: 5 }); },
+    Run: (command) => /^(validate|test|deliver|verify)/.test(command) ? new Promise((res) => { stopped = false; let n = 0; const t = setInterval(() => { n++; if (stopped || n > 60) { clearInterval(t); res({ argv: ["flywheel", ...command.split(/\s+/)], output: stopped ? "stopped by the owner" : "verify: 1312 events, chain intact", code: stopped ? 130 : 0, millis: n * 100 }); } }, 100); }) : result(["flywheel", ...command.split(/\s+/)], command.startsWith("status") ? "units " + units.length + " · in flight 2 · needs you 1 · landed today 3" : "ok"),
   };
 })();
