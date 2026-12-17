@@ -8,7 +8,7 @@ import (
 
 // TestWorkshopEventValidate checks each workshop kind validates when complete,
 // refuses each missing field, and refuses From, To and Workshop on a kind that
-// may not carry it (docs/design/workshops.md, rules W1, W2 and W5).
+// may not carry it (docs/design/workshops.md, rules WS1, WS2 and WS5).
 func TestWorkshopEventValidate(t *testing.T) {
 	t.Parallel()
 	valid := []Event{

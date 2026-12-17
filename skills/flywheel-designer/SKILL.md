@@ -23,7 +23,7 @@ check the owner would run by hand has already run.
 1. **D0 Frame.** Write the personas (who, device, language, context: gloves, a truck, a job site)
    and their jobs-to-be-done, in order, from the request and product docs. Grill the plan as a
    tree of decisions: settle each decision before the ones that depend on it, look facts up
-   yourself, and put only decisions to the owner, each with your recommended answer (only what W6
+   yourself, and put only decisions to the owner, each with your recommended answer (only what WS6
    reserves for them).
 2. **D1 Map.** For each persona × job, name the screen and the flow step that does it, and every
    state: first run, empty, loading, error, done. Name which screen owns each object; nothing is

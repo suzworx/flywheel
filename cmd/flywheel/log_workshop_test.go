@@ -27,7 +27,7 @@ func writeLogWorkshops(t *testing.T, dir string) {
 
 // TestLogWorkshopTransfer checks flywheel log --kind transferred records a
 // transfer with its from and to, and that a transfer leaving a workshop the
-// item is no longer in is refused with exit 6 (rule W1).
+// item is no longer in is refused with exit 6 (rule WS1).
 func TestLogWorkshopTransfer(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
