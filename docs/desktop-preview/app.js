@@ -301,12 +301,14 @@
   // the unit's untriaged signals, from its timeline's signal events; the note is the finished
   // event's, when that attempt recorded one
   function signalsOf(u) {
-    const out = [];
+    const out = [], noted = new Set();
     for (const e of (u && u.timeline) || []) {
       if (e.kind !== "signal") continue;
       const name = String(e.line || "").replace(/^signal\s+/, "").split(/\s+on\s+/)[0].trim();
       if (!name) continue;
-      const fin = finishedOf(segFor(u, e.attempt));
+      // the note belongs to the attempt, not to one signal: show it once, on its first signal
+      const fin = noted.has(e.attempt) ? null : finishedOf(segFor(u, e.attempt));
+      noted.add(e.attempt);
       out.push({ attempt: e.attempt, name, words: signalWords(name), note: fin ? fin.note : "" });
     }
     return out;
