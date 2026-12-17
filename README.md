@@ -45,6 +45,8 @@ git clone https://github.com/suzworx/flywheel.git && cd flywheel
 mkdir -p bin && go build -o bin/flywheel ./cmd/flywheel
 ```
 
+The desktop app is on the same release page: `flywheel-desktop-<version>-windows-amd64.zip` and `flywheel-desktop-<version>-linux-amd64.tar.gz` for Windows and Linux, and `flywheel-desktop-<version>-macos-universal.dmg` for macOS. See [docs/desktop.md](docs/desktop.md) for how to install and run it.
+
 `flywheel upgrade --check` tells you whether a newer release exists and `flywheel upgrade`
 installs it, checksum-verified. It refuses (exit 6) while a run's lease is live in `--dir`
 (default `.`), since swapping the binary can crash that run; wait for it (`flywheel wait`) or pass

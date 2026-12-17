@@ -12,8 +12,8 @@ export CGO_CFLAGS="-mmacosx-version-min=11.0" CGO_LDFLAGS="-mmacosx-version-min=
 
 for arch in arm64 amd64; do
   (cd "$root/desktop" && GOARCH=$arch go build -tags production -trimpath \
-    -ldflags "-s -w" -o "$work/flywheel-desktop-$arch" .)
-  (cd "$root" && GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
+    -ldflags "-s -w -X main.version=$version" -o "$work/flywheel-desktop-$arch" .)
+  (cd "$root" && GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v$version" \
     -o "$work/flywheel-$arch" ./cmd/flywheel)
 done
 
