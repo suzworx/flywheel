@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.88.3](https://github.com/suzworx/flywheel/compare/v0.88.2...v0.88.3) (2026-12-17)
+
+
+### Documentation
+
+* the workshop rules are WS1-WS6, so W1 names only the verify rule ([#1046](https://github.com/suzworx/flywheel/issues/1046)) ([3258143](https://github.com/suzworx/flywheel/commit/325814393e2136806340a9f6d08fc161dade6d39)), refs [#1043](https://github.com/suzworx/flywheel/issues/1043)
+
 ## [0.88.2](https://github.com/suzworx/flywheel/compare/v0.88.1...v0.88.2) (2026-12-17)
 
 
