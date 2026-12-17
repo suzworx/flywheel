@@ -63,7 +63,7 @@ func TestAdapterFor(t *testing.T) {
 
 func TestOpenCodeCommandFresh(t *testing.T) {
 	t.Parallel()
-	a, _ := AdapterFor("opencode")
+	a := opencodeAdapter{}
 	briefPath := filepath.Join(t.TempDir(), "brief.txt")
 	bin, args := a.Command(RunRequest{
 		Task: "T1", Attempt: "r1", Title: "T1-r1", Model: "m1",
@@ -86,7 +86,7 @@ func TestOpenCodeCommandFresh(t *testing.T) {
 
 func TestOpenCodeCommandResume(t *testing.T) {
 	t.Parallel()
-	a, _ := AdapterFor("opencode")
+	a := opencodeAdapter{}
 	deltaPath := filepath.Join(t.TempDir(), "delta.txt")
 	bin, args := a.Command(RunRequest{
 		Task: "T1", Attempt: "c1", Title: "T1-c1", Model: "m1", Variant: "v2",
@@ -985,7 +985,7 @@ func TestClaudeStrictMCP(t *testing.T) {
 // exactly as it was (issue #192).
 func TestOpenCodeCommandUnchangedByToolPolicy(t *testing.T) {
 	t.Parallel()
-	a, _ := AdapterFor("opencode")
+	a := opencodeAdapter{}
 	briefPath := filepath.Join(t.TempDir(), "brief.txt")
 	bin, args := a.Command(RunRequest{
 		Task: "T1", Attempt: "r1", Title: "T1-r1", Model: "m1", PromptFile: briefPath,
