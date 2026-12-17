@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.88.2](https://github.com/suzworx/flywheel/compare/v0.88.1...v0.88.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* a sibling worktree's change no run of the unit names is attributed, not outside ([#1040](https://github.com/suzworx/flywheel/issues/1040)) ([fb5daa6](https://github.com/suzworx/flywheel/commit/fb5daa6a3b8f9c78d3e41e37f73d64bbd6eb6a0f)), refs [#1039](https://github.com/suzworx/flywheel/issues/1039)
+
 ## [0.88.1](https://github.com/suzworx/flywheel/compare/v0.88.0...v0.88.1) (2026-12-17)
 
 
