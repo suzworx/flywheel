@@ -116,7 +116,7 @@ func ItemWorkshop(events []Event, item string) string {
 // CheckWorkshopEvent refuses a workshop event the configuration or the rules
 // forbid, and is nil for every other kind. When workshops are configured,
 // every non-empty From, To and Workshop must name one of them. A transfer
-// (rule W1) must leave from the workshop its item is in; an item with no
+// (rule WS1) must leave from the workshop its item is in; an item with no
 // transfer yet may leave from any From.
 func CheckWorkshopEvent(cfg Config, events []Event, e Event) error {
 	switch e.Kind {

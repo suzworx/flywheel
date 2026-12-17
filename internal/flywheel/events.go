@@ -467,15 +467,15 @@ var kinds = map[string]bool{
 	// desktop records one `flywheel desktop` step, with the same fields as
 	// browser and the same `tools:` grant.
 	"desktop": true,
-	// transferred moves an item from one workshop to another (rule W1 of
+	// transferred moves an item from one workshop to another (rule WS1 of
 	// docs/design/workshops.md): Task, To (From empty on its first transfer),
 	// and optionally the handed-over Path and SHA256.
 	"transferred": true,
-	// skipped records the lead skipping a workshop with a reason (rule W2):
+	// skipped records the lead skipping a workshop with a reason (rule WS2):
 	// Task, Workshop, Note and Session.
 	"skipped": true,
 	// escape records a defect found downstream that a workshop should have
-	// caught (rule W5): Task, Workshop (the one that should have caught it),
+	// caught (rule WS5): Task, Workshop (the one that should have caught it),
 	// Note (the defect) and optionally From (the workshop that found it).
 	"escape": true,
 	// tool_scanned records `flywheel toolroom vet` reading a fetched tree: Path

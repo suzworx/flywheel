@@ -973,27 +973,27 @@ on `health`, `release_audited`, `reanchored` and `recovered` (`events.go`).
 
 ### `transferred`
 - Written by: the lead, via `flywheel log --task <item> --kind transferred --to <workshop> [--from <workshop>] [--artifact <file>] [--note TEXT] [--session S]`
-  ([workshops](design/workshops.md), rule W1). The item is a goal id or a task id. `--artifact`
+  ([workshops](design/workshops.md), rule WS1). The item is a goal id or a task id. `--artifact`
   records the handed-over file's path and its sha256.
 - Carries: `task` (the item), `to`, `from` (empty on the item's first transfer), optionally
   `path` and `sha256` (the artifact), `note`, `session`.
 - Refusals: with `workshops` configured, a `from` or `to` that names no configured workshop exits 1;
   a transfer whose `from` is not the item's current workshop (the `to` of its latest `transferred`
-  event) exits 6, rule `transfer` (the design's W1). An item's first transfer accepts any `from`.
+  event) exits 6, rule `transfer` (the design's WS1). An item's first transfer accepts any `from`.
   The same checks hold for a `--json` line; both run under the dispatch lock.
 - Effect: none on any unit's status (`Derive` ignores the kind, and an item id never becomes a
   task); the factory view places the item at its current workshop.
 
 ### `skipped`
 - Written by: the lead, via `flywheel log --task <item> --kind skipped --workshop <name> --note "<reason>" --session S`
-  (rule W2): a workshop the item does not need, with the reason. `--note` and `--session` are
+  (rule WS2): a workshop the item does not need, with the reason. `--note` and `--session` are
   required (exit 2 without them).
 - Carries: `task`, `workshop`, `note`, `session`. A configured `workshops` list refuses another
   name (exit 1). Changes no status.
 
 ### `escape`
 - Written by: the lead, via `flywheel log --task <item> --kind escape --workshop <name> --note "<defect>" [--from <workshop>]`
-  (rule W5): a defect found downstream of the workshop whose gauges should have caught it;
+  (rule WS5): a defect found downstream of the workshop whose gauges should have caught it;
   `--from` names the workshop that found it.
 - Carries: `task`, `workshop` (the one that let it through), `note`, optionally `from`. A configured
   `workshops` list refuses another name (exit 1). Changes no status; the factory view counts

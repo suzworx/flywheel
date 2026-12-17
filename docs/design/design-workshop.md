@@ -39,19 +39,19 @@ would otherwise run by hand.
 
 | # | Station | Does | Staff | Budget (delta / new product) |
 | --- | --- | --- | --- | --- |
-| D0 | Frame | Interview the spec until every persona, job and constraint is written down. Answer from the request and product docs first; only a W6 question goes to the owner | designer (Opus) | 1 min / 10 min |
+| D0 | Frame | Interview the spec until every persona, job and constraint is written down. Answer from the request and product docs first; only a WS6 question goes to the owner | designer (Opus) | 1 min / 10 min |
 | D1 | Map | The jobs-to-be-done map (persona × job → screen → flow step), the IA, the flows, and every state of each flow | designer | 1 min / 15 min |
 | D2 | Diverge | Three cheap options for the riskiest screen, side by side | Haiku workers, in parallel | skip / 5 min |
-| D3 | Converge | Pick one with a written reason; the owner approves user-visible direction here, before the takt starts (W6) | lead; owner | skip / async |
+| D3 | Converge | Pick one with a written reason; the owner approves user-visible direction here, before the takt starts (WS6) | lead; owner | skip / async |
 | D4 | Prototype | Build or change the clickable prototype and its scripted walk | Haiku builder | 3 min / 30 min |
 | D5 | Gauges | Run the tour: every role × tab × segment × sheet × chat, in every language and theme, with the deterministic checks below | script | 1 min |
-| D6 | Panel | Independent critique, in parallel: one reviewer per persona, a design critic, a copy reviewer | Opus reviewers, none of them the designer (W3) | 2 min |
+| D6 | Panel | Independent critique, in parallel: one reviewer per persona, a design critic, a copy reviewer | Opus reviewers, none of them the designer (WS3) | 2 min |
 | D7 | Fix and prove | Fix every blocker and the majors that fit; rerun D5 and the scripted walk; record deferrals | Haiku builder, lead checks | 3 min |
 
 A delta (one screen, one flow) fits the 2-minute Design budget in workshops.md only because D0-D3
 are short for it and D5-D6 run in parallel with Test design. A new product or a new surface is a
 Feature-size item and takes the longer column; it runs before the item's takt starts, the same way
-W6's owner approval does.
+WS6's owner approval does.
 
 ## Gauges (no model)
 
@@ -104,7 +104,7 @@ Rules:
 The Design workshop transfers to Test design and Build when: the tour passes with zero failures,
 the walk passes on both widths, no blocker is open, every deferral has a reason, and (for
 user-visible direction) the owner approved D3. The transfer names the design pack's hash; a
-changed pack needs fresh readings (W1).
+changed pack needs fresh readings (WS1).
 
 ## Metrics
 
