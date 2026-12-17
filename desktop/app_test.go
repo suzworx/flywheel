@@ -330,7 +330,7 @@ func TestParseLeadReply(t *testing.T) {
 	if b.ID != "fix-land-warn" || b.Title != "Warn when land cleanup fails" {
 		t.Errorf("first brief %+v", b)
 	}
-	if b.Body != "owns: cmd/flywheel/land_cmd.go\nneeds: none\ngate: go build ./...\ngate: go vet ./...\n\nMake land warn.\n" {
+	if b.Body != "title: Warn when land cleanup fails\nowns: cmd/flywheel/land_cmd.go\nneeds: none\ngate: go build ./...\ngate: go vet ./...\n\nMake land warn.\n" {
 		t.Errorf("first body %q", b.Body)
 	}
 	if r.Briefs[1].ID != "docs-land" || r.Briefs[1].Title != "Document the warning" {

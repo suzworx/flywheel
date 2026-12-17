@@ -108,9 +108,10 @@ func parseBrief(s string) (ProposedBrief, bool) {
 	}
 	b := ProposedBrief{ID: strings.TrimSpace(strings.TrimPrefix(lines[0], "id:"))}
 	lines = lines[1:]
+	// A title: line stays in the body: it is a brief header key, so the CLI
+	// (flywheel explain) reports the same title the window showed.
 	if len(lines) > 0 && strings.HasPrefix(lines[0], "title:") {
 		b.Title = strings.TrimSpace(strings.TrimPrefix(lines[0], "title:"))
-		lines = lines[1:]
 	}
 	if b.Title == "" {
 		for _, l := range lines {

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -198,7 +201,42 @@ func (a *App) Unit(id string) (map[string]any, error) {
 }
 
 // Factory is `flywheel factory --json`: lines, staffing, units at their stations.
-func (a *App) Factory() (map[string]any, error) { return a.passthrough("factory", "--json") }
+func (a *App) Factory() (map[string]any, error) {
+	m, err := a.passthrough("factory", "--json")
+	if err != nil {
+		return m, err
+	}
+	if _, ok := m["repo"]; !ok {
+		m["repo"] = filepath.Base(a.dir)
+	}
+	if _, ok := m["branch"]; !ok {
+		m["branch"] = a.branch()
+	}
+	return m, nil
+}
+
+// branch is the project checkout's current branch, read-only from git, cached
+// with the other reads; "" when the directory is not a git checkout.
+func (a *App) branch() string {
+	a.mu.Lock()
+	if time.Since(a.branchAt) < 30*time.Second {
+		b := a.branchName
+		a.mu.Unlock()
+		return b
+	}
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := a.command(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD").Output()
+	b := ""
+	if err == nil {
+		b = strings.TrimSpace(string(out))
+	}
+	a.mu.Lock()
+	a.branchName, a.branchAt = b, time.Now()
+	a.mu.Unlock()
+	return b
+}
 
 // Cost is `flywheel cost --json`: tokens and dollars per task.
 func (a *App) Cost() (map[string]any, error) { return a.passthrough("cost", "--json") }

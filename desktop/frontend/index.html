@@ -3,81 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>flywheel</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 <script type="module" src="/wails/runtime.js"></script>
-<script type="module" src="/app.js"></script>
+<script src="md.js" defer></script>
+<script src="mock.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
-<div class="shell">
-  <header class="bar" aria-label="Factory status">
-    <span class="brand">◉ flywheel</span>
-    <span id="repo">…</span>
-    <span id="version" class="dim"></span>
-    <span id="working">● 0 working</span>
-    <span id="landed" class="ok">✓ 0 landed today</span>
-    <span id="cost">$0.00</span>
-    <span id="needs" class="dim">all clear</span>
-    <span id="fresh" class="dim right" title="Last ledger read"></span>
-  </header>
+<div class="app" id="app">
 
-  <main class="grid">
-    <section class="col left">
-      <h2 class="pane-title" id="p1" tabindex="-1"><b>[1] Workshops</b></h2>
-      <div id="workshops" class="rows"></div>
-      <h2 class="pane-title" id="p2" tabindex="-1"><b>[2] Units</b> · <span id="unit-count">0</span></h2>
-      <div id="units" class="rows scroll"></div>
-      <div class="foot dim" id="andon">andon 0</div>
-    </section>
+  <nav class="side" aria-label="Units" id="side">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle cx="12" cy="12" r="3.5" fill="var(--accent)"/></svg>
+      <span>flywheel</span>
+      <button class="iconbtn kbd-hint" type="button" id="open-palette" aria-label="Search everything (Ctrl+K)" title="Search everything (Ctrl+K)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/></svg></button>
+    </div>
+    <button class="btn pri newwork" type="button" id="new-work" title="New work (Ctrl+N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New work</button>
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search units" aria-label="Search units (/)" autocomplete="off" spellcheck="false">
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+    </label>
+    <div class="navlist">
+      <button class="row" type="button" id="nav-home">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg><span class="grow">Home</span></button>
+      <button class="row" type="button" id="nav-line">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span class="grow">The line</span><span class="badge accent-text" id="nav-line-badge"></span></button>
+      <button class="row" type="button" id="nav-toolroom">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 7l3-3 3 3-3 3M4 20l9-9"/></svg><span class="grow">Tool room</span><span class="badge" id="nav-tool-badge"></span></button>
+    </div>
+    <div class="groups" id="groups"></div>
+    <div class="side-foot">
+      <div class="workshops" id="workshops"></div>
+      <span id="project-wrap"></span>
+    </div>
+  </nav>
 
-    <section class="col mid">
-      <h2 class="pane-title" id="p3" tabindex="-1"><b>[3] Live</b> · <span id="log-scope">every event</span></h2>
-      <div class="filter" id="filter-row" hidden>
-        <label for="filter">/</label>
-        <input id="filter" type="text" spellcheck="false" autocomplete="off" placeholder="filter the log (task, kind, text)">
-      </div>
-      <div id="needbar" class="needbar" hidden>
-        <span id="needtext"></span>
-        <button type="button" data-answer="y"><b>y</b> recover --apply</button>
-        <button type="button" data-answer="n"><b>n</b> skip</button>
-        <button type="button" data-answer="o"><b>o</b> open</button>
-      </div>
-      <div id="log" class="log scroll" tabindex="0" aria-label="Ledger log"></div>
-      <div class="foot dim">every line is a ledger event · <b>/</b> filters · <b>Esc</b> clears</div>
-    </section>
-
-    <section class="col side">
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tab-web" aria-selected="true">[4] Browser</button>
-        <button type="button" role="tab" id="tab-desk" aria-selected="false">[5] Desktop</button>
-      </div>
-      <div id="tool" class="log scroll"></div>
-      <div class="foot dim" id="tool-hint"></div>
-    </section>
+  <main class="main" id="main" tabindex="-1">
+    <div class="banners" id="banners" aria-live="polite"></div>
+    <div class="view" id="view"></div>
   </main>
 
-  <section id="output" class="output" hidden aria-label="Command output">
-    <div class="output-head">
-      <span id="out-title"></span>
-      <span class="right">
-        <button type="button" id="stop" hidden>Stop</button>
-        <button type="button" id="close-out" aria-label="Close output">✕</button>
-      </span>
+  <aside class="insp" id="insp" aria-label="Unit detail" hidden>
+    <div class="tabs" role="tablist" aria-label="Unit detail">
+      <button class="tab" type="button" role="tab" data-tab="brief" id="tab-brief">Brief</button>
+      <button class="tab" type="button" role="tab" data-tab="files" id="tab-files">Files</button>
+      <button class="tab" type="button" role="tab" data-tab="cost" id="tab-cost">Cost</button>
+      <button class="tab" type="button" role="tab" data-tab="history" id="tab-history">History</button>
+      <button class="iconbtn insp-close" type="button" id="insp-close" aria-label="Close detail">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <pre id="out"></pre>
-  </section>
-
-  <footer class="cmd">
-    <form id="cmd-form" autocomplete="off">
-      <label for="cmd" class="accent">:</label>
-      <input id="cmd" type="text" spellcheck="false" placeholder="a flywheel command, e.g. status · factory --once · verify">
-    </form>
-    <div class="keys dim">
-      <span><b>1–5</b> pane</span><span><b>:</b> command</span><span><b>/</b> filter</span>
-      <span><b>y n o</b> answer</span><span><b>↑ ↓</b> history</span><span><b>Esc</b> back</span>
-      <span class="right" id="dir"></span>
-    </div>
-  </footer>
+    <div class="insp-body" id="insp-body" role="tabpanel"></div>
+    <div class="insp-foot">Every message, tool call and verdict here is a line in the flywheel ledger.</div>
+  </aside>
 </div>
+
+<div class="scrim" id="palette" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="palette-bar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="adv" id="palette-adv" hidden>Advanced · flywheel</span>
+      <input id="palette-input" type="text" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Search units, files, workshops and actions" placeholder="Search units, files, workshops, actions…  (type > for a raw command)">
+      <kbd class="kbd">Esc</kbd>
+    </div>
+    <div class="palette-list" id="palette-list" role="listbox" aria-label="Results"></div>
+    <div id="palette-out"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
 </html>

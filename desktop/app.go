@@ -35,6 +35,9 @@ type App struct {
 
 	mu     sync.Mutex
 	cancel context.CancelFunc // the running Advanced command's, or nil
+
+	branchName string    // the checkout branch, cached by branch()
+	branchAt   time.Time // when branchName was read
 }
 
 type cacheEntry struct {
