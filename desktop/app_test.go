@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestSplitArgs(t *testing.T) {
@@ -265,10 +266,13 @@ func TestTurnsReadsCompleteLinesFromOffset(t *testing.T) {
 		t.Fatalf("missing file: %+v, %v", page, err)
 	}
 
-	first := `{"type":"assistant","message":{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"PLAN read a.go"},{"type":"tool_use","name":"Bash","input":{"command":"go build ./..."}}]}}` + "\n" +
+	first := `{"type":"assistant","timestamp":"2026-12-16T10:00:00Z","message":{"content":[{"type":"thinking","thinking":""},{"type":"thinking","thinking":"weigh it"},{"type":"text","text":"PLAN read a.go"},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"go build ./..."}},{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"a.go"}}]}}` + "\n" +
+		`{"type":"user","timestamp":"2026-12-16T10:00:01.5Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"build ok"}]}}` + "\n" +
+		`{"type":"user","message":{"content":"a plain prompt"}}` + "\n" +
 		`{"type":"step_start","part":{}}` + "\n" +
-		`{"type":"text","part":{"text":"opencode says hi"}}` + "\n"
-	partial := `{"type":"tool_use","part":{"tool":"bash","state":{"status":"completed","input":{"command":"ls"}}}}`
+		`{"type":"text","timestamp":1789301013996,"part":{"text":"opencode says hi"}}` + "\n" +
+		`{"type":"tool_use","timestamp":1789301346110,"part":{"tool":"read","callID":"c1","state":{"status":"error","input":{"filePath":"b.go"},"error":"File not found","time":{"start":1789301346092,"end":1789301346104}}}}` + "\n"
+	partial := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","is_error":true,"content":[{"type":"text","text":"no such file"},{"type":"image"}]}]}}`
 	if err := os.WriteFile(run, []byte(first+partial), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -277,12 +281,16 @@ func TestTurnsReadsCompleteLinesFromOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Turn{
+		{Kind: "thinking", Text: "weigh it"},
 		{Kind: "text", Text: "PLAN read a.go"},
-		{Kind: "tool", Tool: "Bash", Detail: "go build ./..."},
+		{Kind: "tool", Tool: "Bash", ID: "t1", Detail: "go build ./...", Input: "{\n  \"command\": \"go build ./...\"\n}", Output: "build ok", StartedAt: "2026-12-16T10:00:00Z", Millis: 1500},
+		{Kind: "tool", Tool: "Read", ID: "t2", Detail: "a.go", Input: "{\n  \"file_path\": \"a.go\"\n}", StartedAt: "2026-12-16T10:00:00Z"},
 		{Kind: "text", Text: "opencode says hi"},
+		{Kind: "tool", Tool: "read", ID: "c1", Detail: "b.go", Input: "{\n  \"filePath\": \"b.go\"\n}", Output: "File not found", IsError: true,
+			StartedAt: time.UnixMilli(1789301346092).UTC().Format(time.RFC3339Nano), Millis: 12},
 	}
 	if !reflect.DeepEqual(page.Turns, want) || page.Offset != int64(len(first)) {
-		t.Fatalf("first page %+v (offset %d), want %+v at %d", page.Turns, page.Offset, want, len(first))
+		t.Fatalf("first page\n got %+v (offset %d)\nwant %+v at %d", page.Turns, page.Offset, want, len(first))
 	}
 
 	rest := partial + "\n" +
@@ -296,12 +304,12 @@ func TestTurnsReadsCompleteLinesFromOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = []Turn{
-		{Kind: "tool", Tool: "bash", Detail: "ls"},
+		{Kind: "result", ID: "t2", Output: "no such file\n[image]", IsError: true},
 		{Kind: "finish", Text: "stop", Detail: "$0.5000"},
 		{Kind: "finish", Text: "all done", Detail: "end_turn, 3 turns, $0.2500"},
 	}
 	if !reflect.DeepEqual(page.Turns, want) || page.Offset != int64(len(first+rest)) {
-		t.Fatalf("second page %+v (offset %d), want %+v", page.Turns, page.Offset, want)
+		t.Fatalf("second page\n got %+v (offset %d)\nwant %+v", page.Turns, page.Offset, want)
 	}
 
 	for _, bad := range [][2]string{{"../x", "r1"}, {"demo", "../../etc"}, {"a/b", "r1"}, {"demo", `r1\..\x`}, {"", "r1"}, {"..", "r1"}} {
@@ -386,6 +394,7 @@ func TestActRunsTheFlywheelCommands(t *testing.T) {
 		{"accept", "", `args=["inspect" "demo" "--verdict" "pass" "--session" "desktop"]`},
 		{"sendBack", "fix the test", `args=["inspect" "demo" "--verdict" "rework" "--note" "fix the test" "--session" "desktop"]`},
 		{"land", "", `args=["land" "demo" "--merge"]`},
+		{"diff", "", `args=["explain" "demo" "--diff"]`},
 	}
 	for _, c := range cases {
 		r, err := a.Act(c.action, "demo", c.arg)
@@ -410,5 +419,20 @@ func TestFindFlywheelPrefersExplicit(t *testing.T) {
 	got, err := FindFlywheel("/opt/fw")
 	if err != nil || got != "/opt/fw" {
 		t.Errorf("FindFlywheel = %q, %v", got, err)
+	}
+}
+
+func TestToolIOIsCapped(t *testing.T) {
+	t.Parallel()
+	big := strings.Repeat("é", ioCap) // two bytes a rune: the cap falls inside the string
+	line := `{"type":"tool_use","part":{"tool":"bash","callID":"c9","state":{"status":"completed","input":{"command":"x"},"output":"` + big + `"}}}`
+	b := newPageBuilder()
+	b.add([]byte(line))
+	if len(b.turns) != 1 {
+		t.Fatalf("turns %d, want 1", len(b.turns))
+	}
+	tr := b.turns[0]
+	if !tr.Truncated || len(tr.Output) > ioCap || !strings.HasPrefix(big, tr.Output) || !utf8.ValidString(tr.Output) {
+		t.Errorf("output of %d bytes, truncated %v: want at most %d valid bytes", len(tr.Output), tr.Truncated, ioCap)
 	}
 }

@@ -22,10 +22,14 @@ const desktopSession = "desktop"
 //   - validate: flywheel validate <id>;
 //   - accept: flywheel inspect <id> --verdict pass --session desktop;
 //   - sendBack: flywheel inspect <id> --verdict rework --note <arg> --session desktop;
-//   - land: flywheel land <id> --merge (from the unit's worktree through the local queue).
+//   - land: flywheel land <id> --merge (from the unit's worktree through the local queue);
+//   - diff: flywheel explain <id> --diff, read-only: the unit's unified patch in Output.
 func (a *App) Act(action, id, arg string) (Result, error) {
 	if err := checkID("task id", id); err != nil {
 		return Result{}, err
+	}
+	if action == "diff" {
+		return a.do(time.Minute, "explain", id, "--diff")
 	}
 	defer a.invalidate()
 	switch action {
@@ -51,7 +55,7 @@ func (a *App) Act(action, id, arg string) (Result, error) {
 	case "land":
 		return a.do(time.Hour, "land", id, "--merge")
 	}
-	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack or land)", action)
+	return Result{}, fmt.Errorf("unknown action %q (want dispatch, validate, accept, sendBack, land or diff)", action)
 }
 
 // start launches `flywheel <args>` without waiting: a dispatch lives as long as its worker.
