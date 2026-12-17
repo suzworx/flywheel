@@ -13,6 +13,7 @@ import (
 // Unit is one row of the units list, read from `flywheel state --json`.
 type Unit struct {
 	ID        string   `json:"id"`
+	Title     string   `json:"title"`
 	Status    string   `json:"status"`
 	Attempt   string   `json:"attempt"`
 	Model     string   `json:"model"`
@@ -39,6 +40,7 @@ var groupOrder = map[string]int{GroupNeedsYou: 0, GroupInFlight: 1, GroupInRevie
 type stateFile struct {
 	Tasks []struct {
 		ID        string   `json:"id"`
+		Title     string   `json:"title"`
 		Status    string   `json:"status"`
 		Attempt   string   `json:"attempt"`
 		Model     string   `json:"model"`
@@ -126,7 +128,8 @@ func (a *App) Units() ([]Unit, error) {
 			owns = []string{}
 		}
 		units = append(units, Unit{
-			ID: t.ID, Status: t.Status, Attempt: t.Attempt, Model: t.Model, Verdict: t.Verdict,
+			Title: t.Title,
+			ID:    t.ID, Status: t.Status, Attempt: t.Attempt, Model: t.Model, Verdict: t.Verdict,
 			Worker: workerOf[t.Model], Owns: owns, Cost: costs[t.ID], UpdatedAt: t.UpdatedAt,
 			Group: groupOf(t.Status, at, now),
 		})
