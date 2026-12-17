@@ -1,11 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -40,72 +42,93 @@ func TestSplitArgs(t *testing.T) {
 	}
 }
 
-// ledgerDir is a temp directory with a two-event ledger: one unit planned, then dispatched.
+// ledgerDir is a temp directory with an empty .flywheel ledger.
 func ledgerDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, ".flywheel"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	events := `{"ts":"2026-12-16T10:00:00Z","task":"demo","kind":"planned","session":"lead"}
-{"ts":"2026-12-16T10:01:00Z","task":"demo","kind":"dispatched","attempt":"r1","session":"s1","model":"claude-haiku-5-5"}
-`
-	if err := os.WriteFile(filepath.Join(dir, ".flywheel", "events.jsonl"), []byte(events), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, ".flywheel", "runs"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return dir
 }
 
-func TestSnapshotReadsTheShellData(t *testing.T) {
-	t.Parallel()
-	dir := ledgerDir(t)
-	now := func() time.Time { return time.Date(2026, 12, 16, 10, 5, 0, 0, time.UTC) }
-	s, err := NewApp(dir, "flywheel", now).Snapshot()
+// fakeFlywheel builds a tiny program standing in for flywheel (and claude). When a file
+// named canned/<first argument> sits next to it, it prints that file; otherwise it prints
+// its arguments and working directory, and exits with N when its first argument is
+// "exit=N". The canned outputs are written before the build, so each test has its own.
+func fakeFlywheel(t *testing.T, canned map[string]string) string {
+	t.Helper()
+	built := buildFake(t)
+	dir := t.TempDir()
+	write := func(p string, b []byte) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exe, err := os.ReadFile(built)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.At != "2026-12-16T10:05:00Z" || s.Dir != dir {
-		t.Errorf("At %q Dir %q", s.At, s.Dir)
+	bin := filepath.Join(dir, filepath.Base(built))
+	write(bin, exe)
+	for name, out := range canned {
+		write(filepath.Join(dir, "canned", name), []byte(out))
 	}
-	if len(s.Data.Workshops) != 4 {
-		t.Fatalf("workshops %+v, want the four", s.Data.Workshops)
-	}
-	if len(s.Data.Units) != 1 || s.Data.Units[0].Task != "demo" {
-		t.Fatalf("units %+v, want demo", s.Data.Units)
-	}
-	if len(s.Data.Log) != 2 {
-		t.Errorf("log %q, want two lines", s.Data.Log)
-	}
+	return bin
 }
 
-func TestSnapshotFailsWithoutALedgerDir(t *testing.T) {
-	t.Parallel()
-	missing := filepath.Join(t.TempDir(), "nope")
-	_, err := NewApp(missing, "flywheel", time.Now).Snapshot()
-	if err == nil {
-		// A missing ledger may read as empty; then the frame must be empty too.
-		return
+// The fake is compiled once per test binary (one go build, not one per parallel test:
+// the host runs out of memory otherwise) and copied next to each test's canned outputs.
+var (
+	fakeOnce sync.Once
+	fakeBin  string
+	fakeErr  error
+)
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if fakeBin != "" {
+		os.RemoveAll(filepath.Dir(fakeBin))
 	}
-	if !strings.Contains(err.Error(), missing) {
-		t.Errorf("error %v does not name %s", err, missing)
-	}
+	os.Exit(code)
 }
 
-// fakeFlywheel builds a tiny program that prints its arguments and exits with the code in
-// its first argument when that is "exit=N".
-func fakeFlywheel(t *testing.T) string {
+func buildFake(t *testing.T) string {
 	t.Helper()
-	src := t.TempDir()
+	fakeOnce.Do(func() { fakeBin, fakeErr = compileFake() })
+	if fakeErr != nil {
+		t.Fatal(fakeErr)
+	}
+	return fakeBin
+}
+
+func compileFake() (string, error) {
+	src, err := os.MkdirTemp("", "fake-flywheel-")
+	if err != nil {
+		return "", err
+	}
 	prog := `package main
 
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		exe, _ := os.Executable()
+		if b, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "canned", os.Args[1])); err == nil {
+			os.Stdout.Write(b)
+			return
+		}
+	}
 	wd, _ := os.Getwd()
 	fmt.Printf("args=%q wd=%s\n", os.Args[1:], wd)
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "exit=") {
@@ -115,10 +138,10 @@ func main() {
 }
 `
 	if err := os.WriteFile(filepath.Join(src, "main.go"), []byte(prog), 0o644); err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module fake\n\ngo 1.27\n"), 0o644); err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	bin := filepath.Join(src, "fake")
 	if os.PathSeparator == '\\' {
@@ -127,15 +150,15 @@ func main() {
 	cmd := exec.Command("go", "build", "-o", bin, ".")
 	cmd.Dir = src
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build fake flywheel: %v\n%s", err, out)
+		return bin, fmt.Errorf("build fake flywheel: %w\n%s", err, out)
 	}
-	return bin
+	return bin, nil
 }
 
 func TestRunRunsFlywheelInTheLedgerDir(t *testing.T) {
 	t.Parallel()
 	dir := ledgerDir(t)
-	a := NewApp(dir, fakeFlywheel(t), time.Now)
+	a := NewApp(dir, fakeFlywheel(t, nil), time.Now)
 
 	r, err := a.Run(`flywheel inspect demo --note "looks good"`)
 	if err != nil {
@@ -166,6 +189,219 @@ func TestRunRunsFlywheelInTheLedgerDir(t *testing.T) {
 	}
 	if a.Stop() {
 		t.Error("Stop with nothing running reported a command")
+	}
+}
+
+const cannedState = `{
+  "version": 2,
+  "tasks": [
+    {"id": "old-land", "status": "landed", "attempt": "r1", "model": "m-haiku", "verdict": "pass", "owns": ["a.go"], "updated_at": "2026-12-10T09:00:00Z"},
+    {"id": "today-land", "status": "landed", "attempt": "r1", "model": "m-haiku", "verdict": "pass", "owns": ["b.go"], "updated_at": "2026-12-16T08:00:00Z"},
+    {"id": "done-a", "status": "finished", "attempt": "r1", "model": "m-opus", "owns": [], "updated_at": "2026-12-16T09:00:00Z"},
+    {"id": "done-b", "status": "passed", "attempt": "r2", "model": "m-haiku", "verdict": "pass", "updated_at": "2026-12-16T09:30:00Z"},
+    {"id": "stuck", "status": "blocked", "attempt": "r1", "updated_at": "2026-12-15T09:00:00Z"},
+    {"id": "busy", "status": "running", "attempt": "r1", "model": "m-haiku", "updated_at": "2026-12-16T09:45:00Z"},
+    {"id": "fresh", "status": "planned", "updated_at": "2026-12-16T09:50:00Z"},
+    {"id": "redo", "status": "needs-correction", "attempt": "r1", "updated_at": "2026-12-16T07:00:00Z"},
+    {"id": "gone", "status": "withdrawn", "updated_at": "2026-12-16T06:00:00Z"}
+  ]
+}
+`
+
+const cannedConfig = `{"version":1,"workers":[{"name":"default","model":"m-opus"},{"name":"haiku","model":"m-haiku"},{"name":"haiku2","model":"m-haiku"}]}`
+
+const cannedCost = `{"tasks":[{"id":"done-a","cost":0.25},{"id":"today-land","cost":0.5}]}`
+
+func TestUnitsGroupsNewestFirst(t *testing.T) {
+	t.Parallel()
+	bin := fakeFlywheel(t, map[string]string{"state": cannedState, "config": cannedConfig, "cost": cannedCost})
+	now := func() time.Time { return time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC) }
+	a := NewApp(ledgerDir(t), bin, now)
+	units, err := a.Units()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, u := range units {
+		got = append(got, u.Group+":"+u.ID)
+	}
+	want := []string{
+		"needs-you:done-b", "needs-you:done-a", "needs-you:stuck",
+		"in-flight:fresh", "in-flight:busy",
+		"in-review:redo",
+		"landed-today:today-land",
+		"earlier:gone", "earlier:old-land",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("units\n got %q\nwant %q", got, want)
+	}
+	byID := map[string]Unit{}
+	for _, u := range units {
+		byID[u.ID] = u
+	}
+	if u := byID["done-a"]; u.Worker != "default" || u.Cost != 0.25 || u.Owns == nil {
+		t.Errorf("done-a %+v: want worker default, cost 0.25, owns non-nil", u)
+	}
+	if u := byID["today-land"]; u.Worker != "haiku" || u.Cost != 0.5 || u.Verdict != "pass" || u.UpdatedAt != "2026-12-16T08:00:00Z" {
+		t.Errorf("today-land %+v", u)
+	}
+	names, err := a.Workers()
+	if err != nil || !reflect.DeepEqual(names, []string{"default", "haiku", "haiku2"}) {
+		t.Errorf("Workers = %q, %v", names, err)
+	}
+	if _, err := a.Unit("../x"); err == nil {
+		t.Error("Unit(../x): want a refusal")
+	}
+}
+
+func TestTurnsReadsCompleteLinesFromOffset(t *testing.T) {
+	t.Parallel()
+	dir := ledgerDir(t)
+	a := NewApp(dir, "flywheel", time.Now)
+	run := filepath.Join(dir, ".flywheel", "runs", "demo.r1.jsonl")
+
+	page, err := a.Turns("demo", "r1", 0)
+	if err != nil || len(page.Turns) != 0 || page.Offset != 0 || page.Turns == nil {
+		t.Fatalf("missing file: %+v, %v", page, err)
+	}
+
+	first := `{"type":"assistant","message":{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"PLAN read a.go"},{"type":"tool_use","name":"Bash","input":{"command":"go build ./..."}}]}}` + "\n" +
+		`{"type":"step_start","part":{}}` + "\n" +
+		`{"type":"text","part":{"text":"opencode says hi"}}` + "\n"
+	partial := `{"type":"tool_use","part":{"tool":"bash","state":{"status":"completed","input":{"command":"ls"}}}}`
+	if err := os.WriteFile(run, []byte(first+partial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	page, err = a.Turns("demo", "r1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Turn{
+		{Kind: "text", Text: "PLAN read a.go"},
+		{Kind: "tool", Tool: "Bash", Detail: "go build ./..."},
+		{Kind: "text", Text: "opencode says hi"},
+	}
+	if !reflect.DeepEqual(page.Turns, want) || page.Offset != int64(len(first)) {
+		t.Fatalf("first page %+v (offset %d), want %+v at %d", page.Turns, page.Offset, want, len(first))
+	}
+
+	rest := partial + "\n" +
+		`{"type":"step_finish","part":{"reason":"stop","cost":0.5}}` + "\n" +
+		`{"type":"result","subtype":"success","result":"all done","stop_reason":"end_turn","num_turns":3,"total_cost_usd":0.25}` + "\n"
+	if err := os.WriteFile(run, []byte(first+rest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	page, err = a.Turns("demo", "r1", page.Offset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []Turn{
+		{Kind: "tool", Tool: "bash", Detail: "ls"},
+		{Kind: "finish", Text: "stop", Detail: "$0.5000"},
+		{Kind: "finish", Text: "all done", Detail: "end_turn, 3 turns, $0.2500"},
+	}
+	if !reflect.DeepEqual(page.Turns, want) || page.Offset != int64(len(first+rest)) {
+		t.Fatalf("second page %+v (offset %d), want %+v", page.Turns, page.Offset, want)
+	}
+
+	for _, bad := range [][2]string{{"../x", "r1"}, {"demo", "../../etc"}, {"a/b", "r1"}, {"demo", `r1\..\x`}, {"", "r1"}, {"..", "r1"}} {
+		if _, err := a.Turns(bad[0], bad[1], 0); err == nil {
+			t.Errorf("Turns(%q, %q): want a refusal", bad[0], bad[1])
+		}
+	}
+}
+
+func TestParseLeadReply(t *testing.T) {
+	t.Parallel()
+	in := "Two units will do it.\n\n```brief\nid: fix-land-warn\ntitle: Warn when land cleanup fails\nowns: cmd/flywheel/land_cmd.go\nneeds: none\ngate: go build ./...\ngate: go vet ./...\n\nMake land warn.\n```\n\nAnd a second:\n\n```brief\nid: docs-land\nowns: README.md\nneeds: fix-land-warn\ngate: go build ./...\n\n# Document the warning\nSay it.\n```\n\n```brief\nno id here\n```\n"
+	r := ParseLeadReply(in)
+	if len(r.Briefs) != 2 {
+		t.Fatalf("briefs %+v, want two", r.Briefs)
+	}
+	b := r.Briefs[0]
+	if b.ID != "fix-land-warn" || b.Title != "Warn when land cleanup fails" {
+		t.Errorf("first brief %+v", b)
+	}
+	if b.Body != "owns: cmd/flywheel/land_cmd.go\nneeds: none\ngate: go build ./...\ngate: go vet ./...\n\nMake land warn.\n" {
+		t.Errorf("first body %q", b.Body)
+	}
+	if r.Briefs[1].ID != "docs-land" || r.Briefs[1].Title != "Document the warning" {
+		t.Errorf("second brief %+v", r.Briefs[1])
+	}
+	if strings.Contains(r.Text, "owns:") || !strings.Contains(r.Text, "Two units will do it.") || !strings.Contains(r.Text, "no id here") {
+		t.Errorf("text %q", r.Text)
+	}
+}
+
+func TestAskParsesTheLeadReply(t *testing.T) {
+	t.Parallel()
+	reply := `{"type":"result","is_error":false,"result":"Sure.\n\n` + "```brief\\nid: one\\nowns: a.go\\nneeds: none\\ngate: go build ./...\\n\\nDo it.\\n```" + `"}`
+	a := NewApp(ledgerDir(t), "flywheel", time.Now)
+	a.claude = fakeFlywheel(t, map[string]string{"-p": reply})
+	r, err := a.Ask("add a thing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Text != "Sure." || len(r.Briefs) != 1 || r.Briefs[0].ID != "one" {
+		t.Errorf("reply %+v", r)
+	}
+}
+
+func TestApproveWritesTheBriefAndLogsThePlan(t *testing.T) {
+	t.Parallel()
+	dir := ledgerDir(t)
+	a := NewApp(dir, fakeFlywheel(t, nil), time.Now)
+	for _, bad := range []string{"", "Bad", "../x", "a/b", "a b", "-x", "a--b", strings.Repeat("a", 65)} {
+		if _, err := a.Approve(bad, "owns: a.go\n"); err == nil {
+			t.Errorf("Approve(%q): want a refusal", bad)
+		}
+	}
+	if _, err := a.Approve("ok-id", "  "); err == nil {
+		t.Error("Approve with an empty body: want a refusal")
+	}
+	r, err := a.Approve("ok-id", "owns: a.go\nneeds: none\ngate: go build ./...\n\nDo it.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `args=["log" "--task" "ok-id" "--kind" "planned" "--brief" ".flywheel/briefs/ok-id.txt" "--session" "desktop"]`
+	if !strings.Contains(r.Output, want) {
+		t.Errorf("output %q, want %s", r.Output, want)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".flywheel", "briefs", "ok-id.txt"))
+	if err != nil || string(b) != "owns: a.go\nneeds: none\ngate: go build ./...\n\nDo it.\n" {
+		t.Errorf("brief %q, %v", b, err)
+	}
+	if _, err := a.Approve("ok-id", "owns: b.go\n"); err == nil {
+		t.Error("Approve over an existing brief: want a refusal")
+	}
+}
+
+func TestActRunsTheFlywheelCommands(t *testing.T) {
+	t.Parallel()
+	a := NewApp(ledgerDir(t), fakeFlywheel(t, nil), time.Now)
+	cases := []struct {
+		action, arg, want string
+	}{
+		{"validate", "", `args=["validate" "demo"]`},
+		{"accept", "", `args=["inspect" "demo" "--verdict" "pass" "--session" "desktop"]`},
+		{"sendBack", "fix the test", `args=["inspect" "demo" "--verdict" "rework" "--note" "fix the test" "--session" "desktop"]`},
+		{"land", "", `args=["land" "demo" "--merge"]`},
+	}
+	for _, c := range cases {
+		r, err := a.Act(c.action, "demo", c.arg)
+		if err != nil || !strings.Contains(r.Output, c.want) {
+			t.Errorf("Act(%s) = %+v, %v; want %s", c.action, r, err, c.want)
+		}
+	}
+	r, err := a.Act("dispatch", "demo", "haiku")
+	a.async.Wait()
+	if err != nil || r.Output != "started" || strings.Join(r.Argv, " ") != "flywheel run demo --worker haiku --worktree --session desktop" {
+		t.Errorf("dispatch = %+v, %v", r, err)
+	}
+	for _, bad := range [][3]string{{"nope", "demo", ""}, {"accept", "../x", ""}, {"sendBack", "demo", " "}, {"dispatch", "demo", "a b"}} {
+		if _, err := a.Act(bad[0], bad[1], bad[2]); err == nil {
+			t.Errorf("Act(%q, %q, %q): want a refusal", bad[0], bad[1], bad[2])
+		}
 	}
 }
 

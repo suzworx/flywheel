@@ -8,63 +8,152 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/suzworx/flywheel/internal/flywheel"
 )
 
-// App is the service the window calls: it reads the same ShellData the terminal shell
-// draws (flywheel.ShellFetcher), so the window and `flywheel shell` never disagree, and
-// it runs typed commands through the flywheel binary, so every action stays a ledger event.
+// minPoll is the shortest interval between two runs of the same read command: the
+// window polls, the cache answers, so a busy frontend never forks flywheel in a loop.
+const minPoll = 3 * time.Second
+
+// App is the service the window calls. It reads only what flywheel prints with --json
+// and writes only by running flywheel commands, so every action stays a ledger event and
+// the window never disagrees with the CLI. The one file it reads itself is a worker's run
+// stream (.flywheel/runs/<task>.<attempt>.jsonl), read-only, for live turns.
 type App struct {
-	dir   string // the directory whose .flywheel ledger the window shows
-	bin   string // the flywheel binary commands run through
-	now   func() time.Time
-	fetch func(time.Time) (flywheel.ShellData, error)
+	dir    string // the directory whose .flywheel ledger the window shows
+	bin    string // the flywheel binary commands run through
+	claude string // the claude binary the lead chat runs through
+	now    func() time.Time
+
+	cmu   sync.Mutex
+	cache map[string]*cacheEntry
+
+	async sync.WaitGroup // dispatched runs still going
 
 	mu     sync.Mutex
-	cancel context.CancelFunc // the running command's, or nil
+	cancel context.CancelFunc // the running Advanced command's, or nil
 }
 
-// Snapshot is one frame of the window: the shell data plus where it was read.
-type Snapshot struct {
-	Dir  string
-	Bin  string
-	At   string // RFC3339
-	Data flywheel.ShellData
+type cacheEntry struct {
+	mu  sync.Mutex
+	ok  bool
+	at  time.Time
+	out []byte
+	err error
 }
 
 // Result is a finished command: what ran, its combined output and its exit code.
 type Result struct {
-	Argv   []string
-	Output string
-	Code   int
-	Millis int64
+	Argv   []string `json:"argv"`
+	Output string   `json:"output"`
+	Code   int      `json:"code"`
+	Millis int64    `json:"millis"`
 }
 
 // NewApp is an App over dir that runs commands through bin.
 func NewApp(dir, bin string, now func() time.Time) *App {
-	return &App{dir: dir, bin: bin, now: now, fetch: flywheel.ShellFetcher(dir)}
+	return &App{dir: dir, bin: bin, claude: "claude", now: now, cache: map[string]*cacheEntry{}}
 }
 
-// Snapshot reads the ledger now. The fetcher keeps one Watcher, so each call reads only
-// the bytes appended since the last.
-func (a *App) Snapshot() (Snapshot, error) {
-	a.mu.Lock()
-	fetch := a.fetch
-	a.mu.Unlock()
-	t := a.now()
-	d, err := fetch(t)
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("read ledger in %s: %w", a.dir, err)
+// command is the one place the app builds a child process: every program it starts
+// (flywheel, claude, anything) runs in the ledger directory with its console window
+// hidden, so nothing flashes over the GUI on Windows.
+func (a *App) command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = a.dir
+	hideWindow(cmd)
+	return cmd
+}
+
+// output runs `flywheel <args>` and returns its stdout; a failure carries stderr.
+func (a *App) output(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := a.command(ctx, a.bin, args...)
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err != nil {
+		return out.Bytes(), fmt.Errorf("flywheel %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errb.String()))
 	}
-	return Snapshot{Dir: a.dir, Bin: a.bin, At: t.Format(time.RFC3339), Data: d}, nil
+	return out.Bytes(), nil
 }
 
-// Run runs `flywheel <command>` in the ledger directory and returns its output. A leading
-// "flywheel" is dropped, so pasting a whole command line works. One command runs at a time.
+// cached runs `flywheel <args>` at most once per ttl (never more often than minPoll);
+// concurrent callers of the same command share one run.
+func (a *App) cached(ttl time.Duration, args ...string) ([]byte, error) {
+	if ttl < minPoll {
+		ttl = minPoll
+	}
+	key := strings.Join(args, "\x00")
+	a.cmu.Lock()
+	e := a.cache[key]
+	if e == nil {
+		e = &cacheEntry{}
+		a.cache[key] = e
+	}
+	a.cmu.Unlock()
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.ok && a.now().Sub(e.at) < ttl {
+		return e.out, e.err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	e.out, e.err = a.output(ctx, args...)
+	e.at, e.ok = a.now(), true
+	return e.out, e.err
+}
+
+// invalidate drops every cached read, after a write changed the ledger.
+func (a *App) invalidate() {
+	a.cmu.Lock()
+	a.cache = map[string]*cacheEntry{}
+	a.cmu.Unlock()
+}
+
+// do runs `flywheel <args>` to completion and reports it as a Result; a non-zero exit
+// is a Result, not an error.
+func (a *App) do(timeout time.Duration, args ...string) (Result, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return a.runResult(ctx, args)
+}
+
+func (a *App) runResult(ctx context.Context, args []string) (Result, error) {
+	start := time.Now()
+	cmd := a.command(ctx, a.bin, args...)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err := cmd.Run()
+	res := Result{Argv: append([]string{"flywheel"}, args...), Output: out.String(), Millis: time.Since(start).Milliseconds()}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exit):
+		res.Code = exit.ExitCode()
+	default:
+		return res, fmt.Errorf("run %s: %w", a.bin, err)
+	}
+	return res, nil
+}
+
+// taskID is a flywheel task id or attempt: no path separators, no dot-dot.
+var taskID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+func checkID(what, id string) error {
+	if !taskID.MatchString(id) || strings.Contains(id, "..") {
+		return fmt.Errorf("bad %s %q", what, id)
+	}
+	return nil
+}
+
+// Run runs `flywheel <command>` in the ledger directory and returns its output: the
+// Advanced raw-command palette. A leading "flywheel" is dropped, so pasting a whole
+// command line works. One command runs at a time.
 func (a *App) Run(command string) (Result, error) {
 	args, err := SplitArgs(command)
 	if err != nil {
@@ -94,28 +183,11 @@ func (a *App) Run(command string) (Result, error) {
 		a.mu.Unlock()
 		cancel()
 	}()
-
-	start := time.Now()
-	cmd := exec.CommandContext(ctx, a.bin, args...)
-	cmd.Dir = a.dir
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	hideWindow(cmd)
-	err = cmd.Run()
-	res := Result{Argv: append([]string{"flywheel"}, args...), Output: out.String(), Millis: time.Since(start).Milliseconds()}
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-	case errors.As(err, &exit):
-		res.Code = exit.ExitCode()
-	default:
-		return res, fmt.Errorf("run %s: %w", a.bin, err)
-	}
-	return res, nil
+	defer a.invalidate()
+	return a.runResult(ctx, args)
 }
 
-// Stop cancels the running command, if any, and reports whether one was running.
+// Stop cancels the running Advanced command, if any, and reports whether one was running.
 func (a *App) Stop() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
