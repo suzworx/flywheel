@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.88.4](https://github.com/suzworx/flywheel/compare/v0.88.3...v0.88.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* land --merge ignores untracked files in the integration checkout ([#1044](https://github.com/suzworx/flywheel/issues/1044)) ([66c6e2f](https://github.com/suzworx/flywheel/commit/66c6e2f7ff5934609d372bc6b3b2b981872e01a1))
+
 ## [0.88.3](https://github.com/suzworx/flywheel/compare/v0.88.2...v0.88.3) (2026-12-17)
 
 
