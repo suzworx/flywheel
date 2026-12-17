@@ -12,9 +12,10 @@
 [![License](https://img.shields.io/github/license/suzworx/flywheel)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-suzworx.github.io%2Fflywheel-1f6feb)](https://suzworx.github.io/flywheel/)
 
-flywheel is a dark factory for AI coding work: a small Go CLI plus agent skills. The factory
-(work orders, gauges, the event log, its memory) is files you own; agents and models are rented
-from any vendor and swapped at will. Cheap disposable agents build, deterministic gauges re-measure
+flywheel is a factory for AI coding work, and the harness that runs it: a small Go CLI plus agent
+skills, with a desktop app. The factory (work orders, gauges, the event log, its memory) is files
+you own; the harness dispatches agents and models rented from any vendor, records every step they
+take, and swaps them at will. Cheap disposable agents build, deterministic gauges re-measure
 every claim, and one frontier lead makes only the critical calls. It is for engineers who run
 coding agents in parallel and want every change measured, recorded and recoverable.
 
@@ -151,7 +152,8 @@ The site renders all of these: **[suzworx.github.io/flywheel](https://suzworx.gi
 ## Built by flywheel
 
 Flywheel is built by flywheel. Sujeet ([@suzworx](https://github.com/suzworx)) runs its
-development as a dark factory.
+development as a factory: the flywheel harness dispatches the workers, measures their work and
+lands it, and he makes the calls that need judgement.
 
 - From v0.3.0 on, flywheel's own features (`flywheel run`, the gauges `validate`, `inspect` and
   `verify`, the `flywheel factory` view), the CLI help and flag fixes, and the factory design
