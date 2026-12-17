@@ -18,8 +18,11 @@ type ExplainEntry struct {
 
 // Explanation is a task's whole story folded from the event log.
 type Explanation struct {
-	Task         string   `json:"task"`
-	Status       string   `json:"status"`
+	Task   string `json:"task"`
+	Status string `json:"status"`
+	// Title is the brief's first line after its header (ExplainIn), "" when
+	// there is no brief file to read.
+	Title        string   `json:"title"`
 	Brief        string   `json:"brief,omitempty"`
 	BriefSHA256  string   `json:"brief_sha256,omitempty"`
 	Owns         []string `json:"owns,omitempty"`
@@ -37,9 +40,14 @@ type Explanation struct {
 	// SkillsLoaded and SkillsNotLoaded split the skills the latest claude
 	// dispatch named by whether the worker's stream loaded them (issue #695);
 	// both empty when the unit is not checkable.
-	SkillsLoaded    []string       `json:"skills_loaded,omitempty"`
-	SkillsNotLoaded []string       `json:"skills_not_loaded,omitempty"`
-	Timeline        []ExplainEntry `json:"timeline"`
+	SkillsLoaded    []string `json:"skills_loaded,omitempty"`
+	SkillsNotLoaded []string `json:"skills_not_loaded,omitempty"`
+	// BriefText is the brief file's text, capped at 64 KiB, and Files the
+	// unit's changed files with line counts (ExplainIn): the desktop app
+	// reads both here, never from the files itself.
+	BriefText string         `json:"brief_text,omitempty"`
+	Files     []ExplainFile  `json:"files"`
+	Timeline  []ExplainEntry `json:"timeline"`
 }
 
 // explainLine formats one event as a one-line human summary.
@@ -261,6 +269,7 @@ func Explain(events []Event, task string) (Explanation, error) {
 	s := Derive(events)
 	explanation := Explanation{
 		Task:     task,
+		Files:    []ExplainFile{},
 		Timeline: []ExplainEntry{},
 	}
 

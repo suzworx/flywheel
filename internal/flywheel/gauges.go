@@ -2,6 +2,7 @@ package flywheel
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -1391,6 +1392,12 @@ func worktreesFor(events []Event, task string) map[string]map[string]string {
 // file, so the shared git index is never mutated: git read-tree HEAD, git
 // add -A, git write-tree, then the temp index is removed.
 func treeHash(wd string) (string, error) {
+	return treeHashCtx(context.Background(), wd)
+}
+
+// treeHashCtx is treeHash under ctx: every git call it makes is bounded by
+// ctx (flywheel explain hashes a unit's worktree under a deadline).
+func treeHashCtx(ctx context.Context, wd string) (string, error) {
 	tmp, err := os.CreateTemp("", "fw-index-*")
 	if err != nil {
 		return "", fmt.Errorf("create temp index: %w", err)
@@ -1399,20 +1406,20 @@ func treeHash(wd string) (string, error) {
 	tmp.Close()
 	os.Remove(idx)
 	defer os.Remove(idx)
-	if _, err := gitRun(wd, idx, []string{"read-tree", "HEAD"}); err != nil {
+	if _, err := gitRunCtx(ctx, wd, idx, []string{"read-tree", "HEAD"}); err != nil {
 		return "", err
 	}
-	if _, err := gitRun(wd, idx, []string{"add", "-A"}); err != nil {
+	if _, err := gitRunCtx(ctx, wd, idx, []string{"add", "-A"}); err != nil {
 		return "", err
 	}
 	// flywheel's own bookkeeping (flywheel.md and .flywheel/) is never part of
 	// a unit's tree: validate writes evidence and refreshes state after
 	// measuring, so including them would change the hash between validate and
 	// inspect and no reading could ever match its tree.
-	if _, err := gitRun(wd, idx, []string{"rm", "-r", "--cached", "--ignore-unmatch", "--", ".flywheel", "flywheel.md"}); err != nil {
+	if _, err := gitRunCtx(ctx, wd, idx, []string{"rm", "-r", "--cached", "--ignore-unmatch", "--", ".flywheel", "flywheel.md"}); err != nil {
 		return "", err
 	}
-	out, err := gitRun(wd, idx, []string{"write-tree"})
+	out, err := gitRunCtx(ctx, wd, idx, []string{"write-tree"})
 	if err != nil {
 		return "", err
 	}
@@ -1423,7 +1430,12 @@ func treeHash(wd string) (string, error) {
 // is data (write-tree); stderr is kept for error messages. A failing git call
 // surfaces as an error naming the command.
 func gitRun(wd, idx string, args []string) (string, error) {
-	rc, stdout, stderr, err := runCmdSplit(wd, gitArgs(args), append(os.Environ(), "GIT_INDEX_FILE="+idx))
+	return gitRunCtx(context.Background(), wd, idx, args)
+}
+
+// gitRunCtx is gitRun under ctx (runCmdSplitCtx).
+func gitRunCtx(ctx context.Context, wd, idx string, args []string) (string, error) {
+	rc, stdout, stderr, err := runCmdSplitCtx(ctx, wd, gitArgs(args), append(os.Environ(), "GIT_INDEX_FILE="+idx))
 	if err != nil {
 		return "", fmt.Errorf("git %v: %w", args, err)
 	}
@@ -1609,8 +1621,20 @@ func runCmd(wd string, argv, env []string) (rc int, out []byte, err error) {
 // (for example git's "LF will be replaced by CRLF" warning on Windows with
 // core.autocrlf). A spawn failure surfaces as an error.
 func runCmdSplit(wd string, argv, env []string) (rc int, stdout, stderr []byte, err error) {
-	cmd := exec.Command(argv[0])
+	return runCmdSplitCtx(context.Background(), wd, argv, env)
+}
+
+// runCmdSplitCtx is runCmdSplit under ctx: a cancelled or expired ctx kills
+// the command and surfaces as an error naming the context's reason, so a
+// caller with a deadline (explain's git diffs) never hangs on git.
+func runCmdSplitCtx(ctx context.Context, wd string, argv, env []string) (rc int, stdout, stderr []byte, err error) {
+	cmd := exec.CommandContext(ctx, argv[0])
 	cmd.Args = argv
+	if ctx.Done() != nil {
+		// Only a cancellable ctx bounds the pipe drain; runCmdSplit's callers
+		// keep the old wait-for-every-writer behaviour.
+		cmd.WaitDelay = 5 * time.Second
+	}
 	cmd.Dir = wd
 	if env != nil {
 		cmd.Env = env
@@ -1625,6 +1649,9 @@ func runCmdSplit(wd string, argv, env []string) (rc int, stdout, stderr []byte, 
 	// Wait returns an error on a nonzero exit; the exit code is read from
 	// ProcessState, so the error is expected and ignored.
 	_ = cmd.Wait()
+	if ctx.Err() != nil {
+		return -1, outBuf.Bytes(), errBuf.Bytes(), fmt.Errorf("run %v: %w", argv, ctx.Err())
+	}
 	rc = 0
 	if cmd.ProcessState != nil {
 		rc = cmd.ProcessState.ExitCode()
@@ -1845,7 +1872,12 @@ func integrationRef(wd string) string {
 // the command fails. Stdout is data (diff, ls-files); stderr chatter is never
 // parsed as paths.
 func gitRead(wd string, args []string) (string, error) {
-	rc, stdout, stderr, err := runCmdSplit(wd, gitArgs(args), nil)
+	return gitReadCtx(context.Background(), wd, args)
+}
+
+// gitReadCtx is gitRead under ctx (runCmdSplitCtx).
+func gitReadCtx(ctx context.Context, wd string, args []string) (string, error) {
+	rc, stdout, stderr, err := runCmdSplitCtx(ctx, wd, gitArgs(args), nil)
 	if err != nil {
 		return "", fmt.Errorf("git %v: %w", args, err)
 	}

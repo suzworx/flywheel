@@ -261,7 +261,7 @@ All state is derived from the event log. Read it with the CLI:
 | --- | --- | --- |
 | `flywheel context` | a compact pack of the factory's state for a joining agent; `--role` narrows it | yes |
 | `flywheel recover` | where every unit is, whether the world matches the ledger, the next safe action | yes |
-| `flywheel explain <id>` | one task's whole story from the ledger | yes |
+| `flywheel explain <id>` | one task's whole story from the ledger; `--json` adds the brief's title and text and the changed files, `--diff` the patch, `--evidence PATH` one recorded gate log | yes |
 | `flywheel status` | the factory's deterministic summary | yes |
 | `flywheel next` | the reconciler's next actions | yes |
 | `flywheel state` | the derived state | yes |
