@@ -13,7 +13,7 @@ description: The approved design for the flywheel factory view, a k9s-style term
 .fs .lede{color:var(--soft)}
 .fs .jump{display:flex; flex-wrap:wrap; gap:8px; margin:0}
 .fs .jump a{font-size:13px; line-height:1; color:var(--ink); background:var(--code); border:1px solid var(--line);
-  padding:7px 10px; border-radius:6px; text-decoration:none}
+  padding:8px 12px; border-radius:6px; text-decoration:none}
 .fs .jump a:hover,.fs .jump a:focus-visible{border-color:var(--accent); outline:none}
 .fs .legend{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14px; margin:0}
 .fs section{display:grid; gap:10px; scroll-margin-top:84px}
@@ -49,7 +49,7 @@ description: The approved design for the flywheel factory view, a k9s-style term
 <p class="foot-note">Want the real thing? The <a href="demo.html">live demo</a> replays a real session and lets you drive the real view.</p>
 <header style="display:grid;gap:12px">
   <h1>Factory screens</h1>
-  <p class="lede">The approved design for <code>flywheel factory</code> (issue <a href="https://github.com/suzworx/flywheel/issues/583">#583</a>): a k9s-style terminal UI for a person inspecting the factory by hand and working out what happened and why. Agents keep using the CLI and <code>--json</code>. Most of it is on main now: the layout, navigation and search, the unit's why and timeline, the pulse and metrics dashboards with their drill-downs, the frozen factory, colours and skins, and the actions on a unit. Every screen is drawn at a 110-column terminal with example data; a shipped screen shows the keys and columns the code has (<a href="factory-view.html">The factory view</a> describes each).</p>
+  <p class="lede">The approved design for <code>flywheel factory</code> (issue <a href="https://github.com/suzworx/flywheel/issues/583">#583</a>): a k9s-style terminal UI for a person inspecting the factory by hand and working out what happened and why. Agents keep using the CLI and <code>--json</code>. Most of it is on main now: the layout, navigation and search, the unit's why and timeline, the pulse and metrics dashboards with their drill-downs, the frozen factory, colours and skins, and the actions on a unit. Every screen is drawn at a 110-column terminal with example data; a shipped screen shows the keys and columns the code has (<a href="factory-view.html">The factory view</a> describes each). <a href="shell.html">flywheel shell</a> is a wider terminal workspace for the same factory, with the workshops, units, ledger log and browser and desktop steps in one place.</p>
   <p class="legend">The badge on each screen says what exists today:
     <span class="status shipped">shipped</span> on main,
     <span class="status building">building</span> in a unit now,
@@ -61,9 +61,9 @@ description: The approved design for the flywheel factory view, a k9s-style term
 
 <section id="map">
   <div class="meta"><h2>Navigation map</h2><span class="status shipped">shipped</span></div>
-  <p>Three levels, one path. <span class="kbd">Enter</span> goes down a level, <span class="kbd">Esc</span> goes up, <span class="kbd">-</span> jumps to the last view, <span class="kbd">[</span> <span class="kbd">]</span> walk the command history, <span class="kbd">C-a</span> lists every view and alias. The breadcrumbs at the bottom always show the path. The factory and unit levels are shipped; the fleet level above them (<code>:ctx</code>) is planned.</p>
+  <p>Three levels, one path. <span class="kbd">Enter</span> goes down a level, <span class="kbd">Esc</span> goes up, <span class="kbd">-</span> jumps to the last view, <span class="kbd">[</span> <span class="kbd">]</span> walk the command history, <span class="kbd">C-a</span> lists every view and alias. The breadcrumbs at the bottom always show the path. All three levels are shipped; the fleet level above them is <code>:ctx</code>.</p>
   <div class="scroll"><pre class="t"><span class="d">fleet</span>  ──Enter──▶  <span class="h">factory</span> (one ledger)  ──Enter──▶  <span class="h">unit</span>  ──keys──▶  why · explain · brief · log · checkpoints · findings · events
- <span class="d">:ctx (planned)</span>      <span class="d">:units :workers :lines :andon :events</span>
+ <span class="d">:ctx</span>                 <span class="d">:units :workers :lines :andon :events</span>
                      <span class="d">:tree :pulse :metrics :health :learnings :checkpoints  :s &lt;text&gt;</span>
    ▲                       ▲                                   │
    └────────── Esc ────────┴──────────────── Esc ──────────────┘</pre></div>
@@ -215,24 +215,24 @@ lead time <span class="h">2h40m</span> ↓ −35m · first planned → landed
 
 <section id="cfd">
   <div class="meta"><h2>Cumulative flow</h2><span class="kbd">Enter</span> on wip<span class="status shipped">shipped</span></div>
-  <p>The wip drill-down draws the work in progress over the window as a flow (<code>StackedFlow</code>). A band that widens is work piling up. The chart primitive stacks several series; the drill-down draws the one wip series today, and a band per stage is the design.</p>
+  <p>The wip drill-down draws the work in progress over the window as a cumulative flow (<code>StackedFlow</code>), one band per stage: queued, running, finished and passed. A band that widens is work piling up.</p>
   <div class="scroll"><pre class="t"><span class="d">── Metric wip 7d ────────────────────────────────────────────────────────────────────────────────────────────</span>
-wip <span class="h">4</span> → · units dispatched, running, finished or passed at the window's end
-6 ┤                                   <span class="c">████</span>
-  ┤                     <span class="c">████</span>     <span class="c">██████████</span>        <span class="c">████</span>
-  ┤          <span class="c">██████████████████████████████████</span>  <span class="c">████████████</span>
-  ┤   <span class="c">███████████████████████████████████████████████████████████████</span>
-0 └────────────────────────────────────────────────────────────────  <span class="c">█ wip</span></pre></div>
+wip <span class="h">4</span> → · units queued, running, finished or passed at the window's end
+6 ┤                                   <span class="d">▒▒▒▒</span>
+  ┤                     <span class="c">████</span>     <span class="y">██████████</span>        <span class="d">▒▒▒▒</span>
+  ┤          <span class="c">██████████████████████████████████</span>  <span class="y">████████████</span>
+  ┤   <span class="g">███████████████████████████████████████████████████████████████</span>
+0 └────────────────────────────────────────────────────────────────  <span class="d">▒ queued</span> <span class="c">█ running</span> <span class="y">█ finished</span> <span class="g">█ passed</span></pre></div>
 </section>
 
 <section id="andon">
   <div class="meta"><h2>Andon</h2><span class="kbd">:a</span><span class="status shipped">shipped</span></div>
-  <p>The units that stopped the line, each row in the colour of its state. Enter opens the unit's why, <span class="kbd">l</span> its log. A severity and a next-action column are the design, not built.</p>
+  <p>The units that stopped the line, worst first, each row in the colour of its state: the signal, when it began, what happened and the next command, as <code>flywheel recover</code> would give it. Enter opens the unit's why, <span class="kbd">l</span> its log.</p>
   <div class="scroll"><pre class="t"><span class="d">── Andon(all)[3] ────────────────────────────────────────────────────────────────────────────────────────────</span>
-  <span class="h">TASK    AGE   STATE</span>
-<span class="s"><span class="r">&gt; o581    12m   stalled</span></span>
-  <span class="r">d5      31m   failed</span>
-  <span class="r">o577    2h    capped 48k</span>
+  <span class="h">UNIT    SEVERITY  SIGNAL   SINCE  WHAT HAPPENED                              NEXT</span>
+<span class="s"><span class="r">&gt; o581    high      stalled  13:12  stalled: attempt r1, no output for 12m    flywheel recover</span></span>
+  <span class="r">d5      high      failed   12:40  failed: finish reason error, rc 1           flywheel run d5 --resume</span>
+  <span class="r">o577    low       capped   11:05  capped: attempt r1, output cap at step 48  flywheel run o577 --resume</span>
 
 <span class="crumb">units</span> <span class="crumb">andon</span></pre></div>
 </section>
@@ -270,13 +270,13 @@ lead lead-claude-c60c5d · workers 0/4 · landed today 7 · $18.40
 <section id="fleet">
   <div class="meta"><h2>Fleet</h2><span class="kbd">:ctx</span><span class="status shipped">shipped</span></div>
   <p>Every factory on the machine, like k9s contexts. This screen is in <code>flywheel factory</code> now: <code>:ctx</code> lists every factory in the fleet, <span class="kbd">Enter</span> switches the whole view to it, and <code>--ctx &lt;name&gt;</code> starts there. The fleet is also on the CLI: <code>flywheel fleet add</code>, <code>list</code> and <code>status</code> keep a registry of factory roots, find every ledger under them (worktrees included) and print one merged table with NAME, KIND, EVENTS, RUNNING, PASSED, FINISHED, ANDON, STATE, HEALTH and LAST (see <a href="fleet.html">Fleet</a>). The fleet learnings queue and <code>fleet watch</code> are shipped too.</p>
-  <div class="scroll"><pre class="t"><span class="d">── Fleet[5] ─────────────────────────────────────────────────────────────────────────────────────────────────</span>
-  <span class="h">NAME            KIND        RUNNING  PASSED  LANDED/7d  FIRST-PASS  ANDON  STATE                    HEALTH</span>
-<span class="s">  <span class="g">flywheel-main   root              3       1         31         71%      1  running                  2m</span></span>
-  <span class="c">shop-main2      root              2       0         18         64%      2  running                  4m</span>
-  <span class="m">shop-perf-394   root              0       0          9         78%      0  FROZEN until 15:00       6m</span>
-  <span class="d">shop            root              0       0          0          –       0  idle                     none</span>
-  <span class="c">badge           root              1       0          4         50%      0  paused: opus until 15:00  9m</span>
+  <div class="scroll"><pre class="t"><span class="d">── Contexts[5]─────────────────────────────────────────────────────────────────────────────────────────────────</span>
+  <span class="h">NAME          KIND  STATE                RUNNING  ANDON  PAUSED             HEALTH  LAST  PATH</span>
+<span class="s">  <span class="g">flywheel (*)   root  running                    3      1  –                  2m      10s   ~/src/flywheel</span></span>
+  <span class="c">shop-main2    root  running                    2      2  –                  4m      1m    ~/src/shop-main2</span>
+  <span class="m">shop-perf     root  SUSPENDED                  0      0  –                  6m      3h    ~/src/shop-perf</span>
+  <span class="d">shop          root  error: root missing        –      –  –                  none    –     ~/src/shop</span>
+  <span class="c">badge         root  running                    1      0  opus until 15:00   9m      2m    ~/src/badge</span>
 
 <span class="crumb">fleet</span>                                                                      <span class="d">registry ~/.config/flywheel/fleet.json</span></pre></div>
 </section>
