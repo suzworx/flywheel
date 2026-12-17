@@ -11,6 +11,7 @@
 - [Factory view](factory-view.html): the live dashboard of the factory floor, for people.
 - [Fleet](fleet.html): one merged view of every factory root and its ledgers.
 - [Metrics](metrics.html): the factory's lean metrics from the event log, each defined with its unit.
+- [Desktop](desktop.html): the flywheel harness as a desktop window (Wails v3; Windows, macOS, Linux): install, open a project, the views, drilling in, history; it reads and acts only through the CLI. A clickable preview with sample data: desktop-preview/.
 - [Features](features.html): what flywheel does beyond the core loop: watching, gauges, adapters, limits, recovery, worktrees, review, shipping.
 
 ## Skills

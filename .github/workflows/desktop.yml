@@ -5,10 +5,10 @@ name: desktop
 # library only; Wails needs cgo on macOS and Linux, so each OS builds on its own runner.
 on:
   pull_request:
-    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', 'scripts/desktop-preview.sh', 'docs/desktop-preview/**', '.github/workflows/desktop.yml']
   push:
     branches: [main]
-    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', 'scripts/desktop-preview.sh', 'docs/desktop-preview/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,8 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache-dependency-path: desktop/go.sum
+      - name: docs preview matches the frontend
+        run: bash scripts/desktop-preview.sh --check
       - name: Linux webview libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb

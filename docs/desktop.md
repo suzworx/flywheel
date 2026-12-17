@@ -9,6 +9,30 @@ approve, dispatch and land them with buttons. `flywheel shell` covers the termin
 It is built with Wails v3 as its own Go module under `desktop/`, so the CLI stays standard library
 only. The binary is `flywheel-desktop`.
 
+![flywheel desktop: the sidebar of units, a unit as a conversation with its checks, the verdict panel, and the brief in the inspector](assets/desktop-unit.png)
+
+**Try it without installing:** the [preview](desktop-preview/) is the same window in your browser.
+With no Wails runtime it serves sample units, history, turns and diffs, so every view and button can
+be walked; nothing it does touches a real project. The screenshots on this page come from that
+preview (`bash scripts/desktop-shots.sh`), and `bash scripts/desktop-preview.sh` keeps the copy in
+step with `desktop/frontend` (CI checks it).
+
+## Download
+
+Every push that touches `desktop/` builds the window on Windows, macOS and Linux in the
+[desktop workflow](https://github.com/suzworx/flywheel/actions/workflows/desktop.yml). Each run keeps
+these artifacts (signed-in GitHub users can download them from the run page):
+
+| Artifact | What it holds |
+| --- | --- |
+| `flywheel-desktop-windows-amd64` | `flywheel-desktop.exe` and `flywheel.exe` |
+| `flywheel-desktop-macos-arm64` | `flywheel-desktop` and `flywheel` for Apple Silicon |
+| `flywheel-desktop-macos-dmg` | `flywheel-desktop-VERSION-macos-universal.dmg` and its `.sha256`: `flywheel.app` for Apple Silicon and Intel |
+| `flywheel-desktop-linux-amd64` | `flywheel-desktop` and `flywheel` (needs GTK4 and WebKitGTK 6.0) |
+
+The dmg is ad-hoc signed, not notarised: open the dmg, drag `flywheel.app` to Applications, then
+right-click it and choose **Open** the first time. Release downloads and in-app updates come later.
+
 ## Install and run
 
 The app builds from `desktop/`. It needs Go (the module targets Go 1.27) and the Wails v3
@@ -73,6 +97,8 @@ file (rather than a terminal) reads the login shell's PATH first, so `flywheel`,
 
 ## Open a project
 
+![Open a project: the button, recent projects, and the flywheel init hint](assets/desktop-open.png)
+
 With no project open the window shows **Open a project**: a button that opens the system folder
 picker, your recent projects, and the hint that a project is a git repository with a `.flywheel`
 ledger (run `flywheel init` there to create one). Opening a project remembers it as the last
@@ -88,6 +114,8 @@ lead answers with one or more proposed units as cards, and you approve each one 
 dispatch it. Below sit **Factory today** (Planning, Build, QC and Delivered, each opening its
 stage), a row of figures (first-pass yield, reworks per unit, spend, workers busy), **Needs you**
 cards for the units awaiting your judgment, and **Recently landed**.
+
+![Home: the composer, Factory today, the figures and Needs you](assets/desktop-home.png)
 
 ### A unit conversation
 
@@ -116,6 +144,8 @@ the after-delivery shops (Operate, Feedback, Marketing), the shops (Control room
 the routes by size (Patch, Change, Feature, Incident). A "What do these mean?" link explains the
 terms.
 
+![The line: stages with counts and budgets, the cycle clock, and the Stopped list](assets/desktop-line.png)
+
 ## Drilling in
 
 Each tool call in a conversation is a row; clicking it opens the tool's full input and output in
@@ -125,6 +155,8 @@ list, the patch with changed words marked, Unified or Split layout, and the verd
 bottom. Checks expand to their command and evidence log; a timeline event expands to its raw ledger
 line.
 
+![The diff viewer: the file list, the unified patch, and the verdict bar](assets/desktop-diff.png)
+
 ## History
 
 History is its own view in the sidebar. It lists every unit by day, filtered by range (Today, 7
@@ -133,6 +165,8 @@ search over titles, ids and models. Each row shows the unit, its outcome, attemp
 and last update. The sidebar itself groups units — Needs you, In flight, Sent back, Landed today,
 and Earlier (collapsed, day by day). For one unit, the inspector's History tab lists every ledger
 event oldest first. Breadcrumbs and Back return you to where you came from.
+
+![History: units by day, filtered by range and outcome, with attempts, model, cost and last update](assets/desktop-history.png)
 
 ## Keyboard shortcuts
 

@@ -22,6 +22,10 @@ See it run: the [live demo](https://suzworx.github.io/flywheel/demo.html) replay
 
 ![flywheel shell: workshops, units in flight, the live ledger, and the browser and desktop actions agents took](docs/assets/demo-shell.svg)
 
+Prefer a window? **flywheel desktop** is the same harness as a conversational app for Windows, macOS and Linux: describe the work, the lead proposes units, you approve, dispatch, accept or send back, and land with buttons, while each worker's turns stream in like a chat. It reads and acts only through the flywheel CLI, so every click is a ledger event. [Click through the preview](https://suzworx.github.io/flywheel/desktop-preview/) (sample data, in the browser) or read the [desktop guide](docs/desktop.md).
+
+![flywheel desktop: a unit as a conversation, its checks measured by flywheel, and the verdict panel with Accept and Send back](docs/assets/desktop-unit.png)
+
 For agents: [agents.html](https://suzworx.github.io/flywheel/agents.html) is one page with the roles, the loop as exact commands, the brief format and the rules; [llms.txt](https://suzworx.github.io/flywheel/llms.txt) indexes the docs.
 
 ## Install
@@ -129,7 +133,9 @@ The site renders all of these: **[suzworx.github.io/flywheel](https://suzworx.gi
   — the approved k9s-style design for `flywheel factory`, each screen marked shipped, building or
   planned.
 - [HUMAN.md](HUMAN.md) — leading the agents yourself from the terminal.
-- [Desktop](docs/desktop.md) — the flywheel harness as a desktop window.
+- [Desktop](docs/desktop.md) — the flywheel harness as a desktop window: install (including the
+  macOS dmg), open a project, the views, drilling into tool calls and diffs, history, shortcuts.
+  The [clickable preview](https://suzworx.github.io/flywheel/desktop-preview/) runs in a browser.
 - Design docs:
   - [Autonomous shipping](docs/design/autonomous-shipping.md) — the factory model, the required
     events, the poka-yoke transition rules, and the enforcement layers.
@@ -220,7 +226,8 @@ flowchart LR
   ([factory view](docs/factory-view.md)); `flywheel fleet status` merges every factory on the
   machine into one table ([fleet](docs/fleet.md)). `flywheel shell` puts workshops, units, the
   live log and the browser and desktop bridges in one terminal workspace, down to a phone over SSH
-  ([shell, browser and desktop](docs/shell.md)).
+  ([shell, browser and desktop](docs/shell.md)); `flywheel-desktop` shows the same floor as a
+  window, each unit a conversation ([desktop](docs/desktop.md)).
 
 The details (bases, `--notify`, the TREE column, withdrawing a plan) are in
 [docs/features.md](docs/features.md#dispatch-watch-and-wait). The planned screens of the factory

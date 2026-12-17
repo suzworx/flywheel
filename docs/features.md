@@ -10,6 +10,7 @@ implements; `flywheel help <command>` prints any command's flags.
 ## Contents
 
 - [See it](#see-it)
+- [Desktop app](#desktop-app)
 - [Dispatch, watch and wait](#dispatch-watch-and-wait)
 - [Sharded log](#sharded-log)
 - [Measure, don't trust](#measure-dont-trust)
@@ -62,6 +63,22 @@ git still works.*
 *Real output: `flywheel browser` drives a headless Chrome for a unit whose brief grants `tools: browser`, refuses to type a password, and the desktop bridge refuses a unit without `tools: desktop` (exit 6).*
 
 ![flywheel browser and desktop: every step a ledger event, behind the tools gate](assets/demo-tools.svg)
+
+## Desktop app
+
+`flywheel-desktop` is the harness as a window, for people who would rather click than type: a
+sidebar of units grouped by what they need, each unit read as a conversation (the lead's brief, the
+worker's turns and tool calls, the checks flywheel measured, the verdict), and buttons for every
+decision. It reads only the CLI's `--json` output and acts only by running flywheel commands, so a
+click is a ledger event like any other. The [desktop guide](desktop.md) covers install, including
+the macOS dmg; the [preview](desktop-preview/) runs the same window in a browser on sample data.
+`bash scripts/desktop-shots.sh` regenerates these pictures from that preview.
+
+![flywheel desktop Home: the composer, Factory today, Needs you and the sidebar](assets/desktop-home.png)
+
+*The line: the stages on a 15-minute cycle, the Stopped list, and the shops after delivery.*
+
+![flywheel desktop: the line, its stages, budgets and stopped units](assets/desktop-line.png)
 
 ## Dispatch, watch and wait
 
