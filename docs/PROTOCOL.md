@@ -1862,6 +1862,10 @@ working exactly as before.
   attempt) and none names the path's absolute form (forward slashes, backslashes or JSON-escaped
   backslashes, any case): a worker that writes into another checkout must name that path in a
   tool call. With no readable run file it stays `outside` (issue #1039).
+  When the unit runs in its own worktree (its `workdir` differs from the main checkout), a changed
+  path in the main checkout outside `owns:` is the lead's tree, not the worker's: it is attributed
+  `"<main>: <path> -> lead (main checkout)"` and the owns check passes, unless a run file names its
+  absolute path, which keeps it `outside`. A unit that ran in the main checkout keeps the rule above.
 
 ### `inspected`
 - Written by: the CLI only, via `flywheel inspect <task> --verdict ... --session ...`.
