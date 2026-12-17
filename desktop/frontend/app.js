@@ -296,17 +296,18 @@
     return null;
   }
   function gateResults(seg) {
-    const res = {}; let owns = null;
+    const res = {}; let owns = null; let summary = null;
     for (const e of seg.events) {
       if (e.kind === "validated") {
-        const m = String(e.line).match(/^gate (\d+): (\w+)/); if (!m) continue;
+        const m = String(e.line).match(/^gate (\d+): (\w+)/);
+        if (!m) { summary = { pass: !/\bfail/i.test(e.line), e }; continue; }
         const ms = String(e.line).match(/in (\d+)ms/); const ev = String(e.line).match(/\(([^)]*evidence[^)]*)\)/);
         const r = res[m[1]] || (res[m[1]] = { runs: [] });
         Object.assign(r, { pass: m[2] === "pass", ms: ms ? +ms[1] : null, evidence: ev ? ev[1] : r.evidence, line: e.line, e });
         r.runs.push(e);
       } else if (e.kind === "owns_checked") owns = { ok: /owns check: ok/.test(e.line), e };
     }
-    return { res, owns };
+    return { res, owns, summary };
   }
   // "6 of 6 checks passed": the same count everywhere (unit, Home card, stage row); the owns check counts as one
   function checkSummary(u, seg) {
@@ -319,12 +320,21 @@
     return { text: measured < total ? measured + " of " + total + " checks measured" : passed + " of " + total + " checks passed", passed, measured, total, ms };
   }
   // the verdict is offered only when the latest attempt finished cleanly and every check is measured
+  // what failed in the latest measurement of this attempt: gate N, the owns check, or a failing validate row
+  function checkFailures(u, seg) {
+    const { res, owns, summary } = gateResults(seg); const out = [];
+    (u.gates || []).forEach((g, i) => { const r = res[String(i + 1)]; if (r && !r.pass) out.push({ label: "Check " + (i + 1) + " · " + gateName(g), detail: g, e: r.e }); });
+    if (owns && !owns.ok) out.push({ label: "Owns: files outside the brief", detail: String(owns.e.line).replace(/^owns check:\s*(fail(ed)?[:;]?\s*)?(files outside the brief:?\s*)?/i, ""), e: owns.e });
+    const lastIdx = Math.max(-1, ...seg.events.filter((e) => e.kind === "validated" || e.kind === "owns_checked").map((e) => e.i));
+    if (summary && !summary.pass && !out.length && summary.e.i === lastIdx) out.push({ label: "Validate failed", detail: summary.e.line, e: summary.e });
+    return out;
+  }
   function verdictReady(u, seg) {
     const fin = finishedOf(seg);
     if (!fin || startFailure(fin)) return false;
     if ((fin.reason && fin.reason !== "stop") || (fin.rc !== undefined && +fin.rc !== 0)) return false;
     const { res } = gateResults(seg);
-    return Object.keys(res).length >= (u.gates || []).length;
+    return Object.keys(res).length >= (u.gates || []).length && !checkFailures(u, seg).length;
   }
   function mergedTurns(id, a) {
     const t = S.turns[id + "/" + a]; if (!t) return [];
@@ -636,10 +646,11 @@
     let ready = false, fin = null, sum = "";
     if (u) { const seg = segFor(u, latestAttempt(u)); fin = finishedOf(seg); ready = verdictReady(u, seg) && lu.status === "finished"; sum = checkSummary(u, seg).text; }
     const fail = startFailure(fin);
+    const checksFailed = u && checkFailures(u, segFor(u, latestAttempt(u))).length;
     return h("div", { class: "ncard" + (st.tone === "bad" ? " bad" : "") },
       h("button", { class: "ncard-h", type: "button", onclick: () => openUnit(lu.id), title: lu.id },
         h("span", { class: "top" }, markFor(lu), h("b", { class: "ell" }, titleOf(lu))),
-        h("span", { class: "muted" }, [fail ? failureTitle(fail) : st.label, sum, money(lu.cost)].filter(Boolean).join(" · "))),
+        h("span", { class: "muted" }, [fail ? failureTitle(fail) : checksFailed ? "Checks failed" : st.label, sum, money(lu.cost)].filter(Boolean).join(" · "))),
       h("div", { class: "acts-row" },
         ready ? h("button", { class: "btn pri sm", type: "button", onclick: () => act("accept", lu.id, "") }, "Accept") : null,
         fail || st.tone === "bad" ? h("button", { class: "btn sm", type: "button", onclick: () => act("dispatch", lu.id, workerFor(lu.id)) }, "Dispatch again") : null,
@@ -767,7 +778,9 @@
       else if (action === "accept") { L.ui.justAccepted = Date.now(); toast("Accepted " + label + " · land when you are ready"); }
       else toast({ validate: "Measured the checks of ", sendBack: "Sent back ", accept: "Accepted " }[action] + label);
     }
+    // the service drops its cache on writes: read the new state now, not at the next poll
     await refresh();
+    if (/unit|diff/.test(S.route.view) && S.route.id === id) await loadUnit();
     return r;
   }
   function landedText(id) {
@@ -1080,6 +1093,7 @@
     const lastFin = tl.map((e, i) => (e.kind === "finished" ? i : -1)).filter((i) => i >= 0).pop();
     const lastInsp = tl.map((e, i) => (e.kind === "inspected" ? i : -1)).filter((i) => i >= 0).pop();
     const ready = verdictReady(u, seg);
+    if (checkFailures(u, seg).length) return { kind: "checksFailed" };
     const accepted = (lastInsp !== undefined && lastInsp > lastFin && /^inspected pass/.test(tl[lastInsp].line)) || lu.status === "passed";
     if (accepted) return { kind: ready ? "land" : "unmeasured", accepted: true };
     return { kind: ready ? "verdict" : "unmeasured" };
@@ -1087,9 +1101,20 @@
   function verdictItems(u, lu, seg) {
     const id = u.task; const L = local(id); const v = verdictState(u, lu, seg);
     if (v.kind === "none" || v.kind === "failed") return [];
-    if (v.kind === "sentback") return [h("div", { class: "panel verdict" }, h("div", null, h("b", null, "Sent back."), " Dispatch it again when the brief or the note is right."),
-      h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: () => act("dispatch", id, workerFor(id)) }, "Dispatch again to " + workerLabel(workerFor(id))),
+    if (v.kind === "sentback") return [h("div", { class: "panel verdict" }, h("div", null, h("b", null, "Sent back."), " The worker resumes with your note when you send it."),
+      h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: () => act("dispatch", id, workerFor(id)) }, "Send the note to " + workerLabel(workerFor(id))),
         workerPicker(() => workerFor(id), (w) => (S.unitWorker[id] = w), ""), h("button", { class: "btn", type: "button", onclick: () => openDiff(id) }, "View diff")))];
+    if (v.kind === "checksFailed") {
+      const fails = checkFailures(u, seg);
+      const panel = h("div", { class: "panel verdict bad" }, h("div", null, h("b", null, "Checks failed."), " The latest measurement of " + attLabel(seg.attempt) + " did not pass, so Accept and Land wait."),
+        h("ul", { class: "faillist" }, fails.map((f) => h("li", null, h("b", null, f.label), f.detail ? h("span", { class: "mono muted" }, " " + f.detail) : null))));
+      if (L.ui.sendback !== undefined) panel.append(verdictPanel(u, seg, false).querySelector(".sendback"));
+      else panel.append(h("div", { class: "acts-row" },
+        h("button", { class: "btn pri", type: "button", onclick: () => act("validate", id, "") }, "Measure again"),
+        h("button", { class: "btn", type: "button", onclick: () => { L.ui.sendback = ""; refreshView(); } }, "Send back with a note"),
+        h("button", { class: "btn", type: "button", onclick: () => openDiff(id) }, "View diff")));
+      return [panel];
+    }
     if (v.kind === "stopped") return [dispatchPanel(id, unitState(lu).label + ".", titleOf(u) + " needs a new attempt.", true)];
     if (v.kind === "unmeasured") return [h("div", { class: "panel verdict" }, h("div", null, h("b", null, "Checks not measured yet."), " Measure them before you judge; Accept and Land wait for the result."),
       h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: () => act("validate", id, "") }, "Measure the checks"), h("button", { class: "btn", type: "button", onclick: () => openDiff(id) }, "View diff")))];
@@ -1345,7 +1370,7 @@
     return h("div", { class: "ws" + (late ? " late" : "") + (sel ? " sel" : "") },
       h("button", { class: "ws-h", type: "button", title: plain + " · " + role, onclick: () => openStage(name) },
         h("span", { class: "wt" }, h("b", null, n + " " + name), h("span", { class: "count" + (here.length ? " on" : "") }, String(here.length))),
-        h("span", { class: "bar6" }, here.length ? h("span", { style: "width:" + Math.min(100, (el / b) * 100).toFixed(0) + "%" }) : null),
+        h("span", { class: "bar6" }, here.length ? h("span", { style: "--p:" + Math.min(1, el / b).toFixed(3) }) : null),
         h("span", { class: "ws-t num" }, here.length ? live(oldestSince, "late", b) : "budget " + mmss(b)),
         lt ? h("span", { class: "ws-t" }, lt + " landed today") : null),
       here.length ? h("div", { class: "ulist" }, here.slice(0, 3).map((f) => h("button", { class: "uchip", type: "button", title: f.task, onclick: () => openUnit(f.task, { ws: name }) }, h("span", { class: "ell" }, titleOf(unitById(f.task)) || f.task))),
@@ -1526,10 +1551,13 @@
   }
 
   // ------------------------------------------------------------------ refresh loops
-  let refreshing = false;
+  let refreshing = null; let refreshAgain = false;
   async function refresh() {
-    if (refreshing) return;
-    refreshing = true;
+    if (refreshing) { refreshAgain = true; return refreshing; }
+    refreshing = refreshOnce().finally(() => { refreshing = null; if (refreshAgain) { refreshAgain = false; refresh(); } });
+    return refreshing;
+  }
+  async function refreshOnce() {
     try {
       const [units, factory] = await Promise.all([safe("Read units", () => call("Units")), safe("Read the factory", () => call("Factory"))]);
       if (Array.isArray(units)) { S.units = units; if (!S.loaded) { S.loaded = true; baselineSeen(); } }
@@ -1542,7 +1570,7 @@
       const busyUI = openMenu || S.gloss || ($("view").contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName));
       if (/home|line|stage|history|draft/.test(S.route.view) && !busyUI) refreshView();
       if (/unit|diff/.test(S.route.view)) await loadUnit();
-    } finally { refreshing = false; }
+    } catch (e) { banner("Refresh: " + errText(e)); }
   }
   async function refreshCost() { const c = await safe("Read cost", () => call("Cost")); if (c) { S.cost = c; if (S.route.view === "unit" && S.tab === "cost") drawInspector(); } }
   function pollTurns() {

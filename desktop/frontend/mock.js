@@ -48,6 +48,7 @@
   add({ id: "land-cleanup-warn", title: "land --merge cleanup exit", phase: "landed", attempts: ["r1"], owns: ["internal/flywheel/landqueue.go", "internal/flywheel/landqueue_cleanup_test.go", "cmd/flywheel/land_cmd.go"], cost: 0.0313, ago: 5400, commit: "9325bc2" });
   add({ id: "duplicate-warn", title: "Duplicate-work warning", phase: "landed", attempts: ["r1"], owns: ["internal/flywheel/plan.go"], cost: 0.0451, ago: 8600, commit: "468f4bc" });
   add({ id: "plan-branch-warn", title: "fw/<id> branch warning", phase: "landed", attempts: ["r1", "r2"], owns: ["cmd/flywheel/plan_cmd.go"], cost: 0.0188, ago: 9100, commit: "62e5c8b", notes: { r1: "the warning must name the branch, not the task" } });
+  add({ id: "owns-drift", title: "Record the lead session in state", phase: "finished", attempts: ["r1"], owns: ["internal/flywheel/lead.go"], ownsFail: true, cost: 0.0261, ago: 400 });
   add({ id: "desktop-service", title: "desktop service methods", phase: "failed", attempts: ["r1"], model: "opencode-go/deepseek-v4-pro", worker: "deepseek", owns: ["desktop/app.go"], cost: 0, ago: 2313 });
 
   // a week and a half of history
@@ -118,7 +119,7 @@
       push(170, "finished", "finished " + a + " rc=0 reason=stop steps=" + steps + " cost=$" + cost + " wrote " + u.files.length + " files", a);
       const failGate = !last ? 2 : -1;
       u.gates.forEach((g, i) => push(i ? 1 : 15, "validated", "gate " + (i + 1) + ": " + (i === failGate ? "fail rc=1" : "pass") + " in " + durs[i % 9] + "ms tree e69b48" + k + " (.flywheel/evidence/" + u.id + "/" + a + "/gate-" + (i + 1) + ".log)", a));
-      push(2, "owns_checked", "owns check: ok", a);
+      push(2, "owns_checked", last && u.ownsFail ? "owns check: fail: files outside the brief: internal/flywheel/state.go" : "owns check: ok", a);
       if (!last) push(40, "inspected", "inspected rework by lead: " + (u.notes[u.attempts[k + 1]] || "see the gate log"), undefined);
     });
     if (u.phase === "rework") push(300, "inspected", "inspected rework by lead: " + (u.notes.r2 || "see the gate log"));
@@ -296,6 +297,7 @@
       if (!u) return fail(action + " " + id + ": no such task");
       if (action === "diff") return result(["flywheel", "explain", id, "--diff"], patchFor(u));
       if (action === "evidence") { const log = gateLog(arg); return log === null ? fail("evidence " + arg + ": not found") : result(["flywheel", "evidence", id, arg], log); }
+      if (action === "validate" && u.ownsFail) return result(["flywheel", "validate", id], u.gates.map((g, i) => "gate " + (i + 1) + ": pass  " + g).join("\n") + "\nowns check: fail: files outside the brief: internal/flywheel/state.go", 5);
       if (action === "validate") return result(["flywheel", "validate", id], u.gates.map((g, i) => "gate " + (i + 1) + ": pass  " + g).join("\n") + "\nowns check: ok");
       u.ago = -Math.round((Date.now() - T0) / 1000);
       if (action === "dispatch") {
