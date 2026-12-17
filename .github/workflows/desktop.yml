@@ -5,10 +5,10 @@ name: desktop
 # library only; Wails needs cgo on macOS and Linux, so each OS builds on its own runner.
 on:
   pull_request:
-    paths: ['desktop/**', 'internal/flywheel/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', '.github/workflows/desktop.yml']
   push:
     branches: [main]
-    paths: ['desktop/**', 'internal/flywheel/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'internal/flywheel/**', 'scripts/package-macos.sh', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -65,4 +65,15 @@ jobs:
         with:
           name: flywheel-desktop-${{ matrix.name }}
           path: dist/
+          if-no-files-found: error
+      - name: macOS app and dmg
+        if: runner.os == 'macOS'
+        run: |
+          version="$(python3 -c 'import json;print(json.load(open(".release-please-manifest.json"))["."])')"
+          bash scripts/package-macos.sh "$version" dmg
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: flywheel-desktop-macos-dmg
+          path: dmg/
           if-no-files-found: error
