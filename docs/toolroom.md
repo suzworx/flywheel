@@ -27,6 +27,8 @@ wrote .flywheel/toolroom/profile.json
 
 - `--json` prints the profile as indented JSON on stdout; the write note goes to stderr so the output stays valid JSON.
 - `--dir DIR` profiles another directory (default `.`).
+- In the printed lines a detection at the repository root is shown as `(root)`, and each directory's
+  detections are grouped with it, as in `python+fastapi (agent)`.
 - Exit codes: 0 ok, 1 error (for example an unreadable marker file), 2 usage (no subcommand, an unknown one, or extra arguments).
 
 The detection is deterministic: no model is consulted, and every list is sorted with no duplicates.
@@ -45,14 +47,14 @@ The evidence recorded for a detection is the first marker path that matched, rep
 | stacks | `rails` | `Gemfile` beside `config/application.rb` (evidence is `config/application.rb`) |
 | stacks | `ruby` | `Gemfile` alone |
 | stacks | `python` | `pyproject.toml` or `requirements.txt` |
-| stacks | `fastapi`, `django` | a Python file above mentions the framework |
+| stacks | `fastapi`, `django` | `pyproject.toml` or `requirements.txt` mentions the framework (evidence is the first of them that does) |
 | stacks | `node` | `package.json` |
 | stacks | `react`, `next`, `vite` | `package.json` lists it in `dependencies` or `devDependencies` |
 | stacks | `rust` | `Cargo.toml` |
 | tests | `go-test` | `go.mod` |
 | tests | `minitest` | a Rails app with a `test/` directory |
 | tests | `rspec` | `spec/` |
-| tests | `pytest` | a Python file above mentions `pytest` |
+| tests | `pytest` | `pyproject.toml` or `requirements.txt` mentions `pytest` |
 | tests | `playwright` | `playwright.config.ts` or `playwright.config.js` |
 | tests | `vitest`, `jest` | `package.json` lists it in `dependencies` or `devDependencies` |
 | ui | `rails-views` | `app/views/` |
@@ -269,5 +271,34 @@ Each line reads `<workshop> <missing|present> <need> (<evidence>)`, with ` -> <t
 flywheel toolroom discover [--dir DIR]
 ```
 
-`discover` turns each missing gap into a search the lead can run: a `gh search repos "<query> claude skill" --limit 10` command and a github.com search URL.
+`discover` turns each missing gap into a search the lead can run: a `gh search repos "<query> claude skill" --limit 10` command and a github.com search URL. The query is the first detected stack's name followed by the gap's first word, or the word alone when it already contains that stack name.
 It only prints them: it fetches nothing and runs nothing, so a registry's content reaches the project only through `vet`, `approve` and `install`. Exit codes: 0 printed, 1 error, 2 usage.
+
+## Workshops
+
+Work moves through the workshops of the value stream, and the tool room's gaps are read per workshop.
+`.flywheel/config.json` `workshops` names them (the [design](design/workshops.md) has the rules).
+Each entry has a `name`, a time `budget` (a Go duration such as `5m`), `exit` check commands, the
+`drafts` and `decides` roles, and a `wip` limit (0 is unlimited):
+
+```json
+{"workshops": [{"name": "build", "budget": "5m", "exit": ["go test ./..."], "drafts": "haiku builder", "decides": "inspector"}]}
+```
+
+Config load refuses an invalid or duplicate name, a budget that is not a positive duration, a
+negative `wip` and an empty exit command. A brief's `workshop:` line names the workshop its unit runs
+in. With workshops configured, `flywheel lint` reports an empty line or a name that is not configured.
+
+Items move between workshops as `flywheel log` events:
+
+- `--kind transferred --task <item> --from A --to B [--artifact FILE]` moves an item. It is refused
+  (rule `transfer`, exit 6) unless `--from` is the item's current workshop. `--artifact` records the
+  handed-over file with its sha256.
+- `--kind skipped --workshop W --note "<reason>" --session S` skips a workshop, with its reason and the
+  lead's session.
+- `--kind escape --workshop W --note "<defect>"` records a defect found after W passed the item.
+
+`flywheel log` enforces the transfer rule (W1) and the skip reason (W2). The other workshop rules
+(independence per role, WIP limits, an open escape blocking the next transfer, fixed owner gates) are
+conventions the lead keeps for now. `flywheel clock <goal>` reads each workshop's time from the
+ledger and marks any workshop over its `budget`.

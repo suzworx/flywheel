@@ -36,10 +36,10 @@ the percentiles by nearest rank.
 | `stage_series` | per stage, the tasks in it at each bucket's end that are not stale: `queued` (derived status `planned`: planned, not yet dispatched, neither landed nor abandoned), `running` (`dispatched` or `running`), `finished`, `passed`; the bands of the cumulative flow diagram | units per stage |
 | `stale` | tasks with one of those statuses whose last event before the window's end is at or before the window's end minus the stale threshold | units |
 | `stale_oldest` | the window's end minus the oldest stale task's last event; 0 when none | duration |
-| `lead_time` | per landed unit: first `planned` to first `landed` | Dist |
-| `cycle_time` | per landed unit: first `dispatched` to first `landed` | Dist |
-| `queue_time` | per landed unit: first `planned` to first `dispatched` | Dist |
-| `touch_time` | per landed unit: the sum of its attempt spans closed by a `finished` event | Dist |
+| `lead_time` | per landed unit: first `planned` to first `landed` | duration (a Dist) |
+| `cycle_time` | per landed unit: first `dispatched` to first `landed` | duration (a Dist) |
+| `queue_time` | per landed unit: first `planned` to first `dispatched` | duration (a Dist) |
+| `touch_time` | per landed unit: the sum of its attempt spans closed by a `finished` event | duration (a Dist) |
 | `flow_efficiency` | mean over landed units with a positive cycle time of touch time / cycle time | ratio 0..1 |
 
 A unit in progress with no event for the stale threshold is stale, not WIP, so a unit finished or
@@ -81,9 +81,9 @@ per bucket:
 | `andons` | andons in the window by kind: every `signal` event (kind = its signal), and every `finished` event with reason `stalled`, `silent`, `capped` or `rate-limited` that no `signal` of the same name, task and attempt already records (kind = the reason) | andons |
 | `andon_total`, `andon_series` | the sum of `andons`; andons per bucket | andons |
 | `cleared` | andons on a task that a later event of the task cleared: `landed`, `withdrawn`, `dismissed`, or an `inspected` or hand-recorded `reviewed` verdict `pass` | andons |
-| `mttr` | per cleared andon: the andon to its first clearing event | Dist |
+| `mttr` | per cleared andon: the andon to its first clearing event | duration (a Dist) |
 | `frozen.total` | the time inside the window the factory was suspended: from a `suspended` event to the first `unsuspended` event or its `until`, whichever comes first; a later `suspended` event while frozen moves the thaw time; one still open runs to the window's end | duration |
-| `frozen.manual`, `frozen.auto` | the same split by who froze it; the `suspended` event carries no automatic flag yet, so every interval is manual and `auto` is 0 | duration |
+| `frozen.manual`, `frozen.auto` | the same split by who froze it. The metric does not read the `auto` flag that a `suspended` event carries when the controller froze the factory on token exhaustion, so every interval counts as manual and `auto` is 0 | duration |
 | `paused` | per model, sorted: the time inside the window a rate limit paused it. At every `finished` event on the model, the rate-limit pause rule `flywheel run` applies (a `reset_at` still ahead, or `limit_utilization` at least `limits.rate_limit_pause_at` with `limit_reset_at` ahead) decides whether it is paused; the pause lasts until its reset or the model's next `finished` event | duration |
 
 ## Cost
