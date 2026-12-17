@@ -214,6 +214,7 @@ jobs:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
     steps:
       - uses: actions/download-artifact@v4
