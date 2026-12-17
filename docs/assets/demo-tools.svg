@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1359" height="492" viewBox="0 0 1359 492" role="img" aria-label="flywheel browser + desktop">
+  <rect x="0" y="0" width="1359" height="492" rx="12" fill="#0d1117"/>
+  <rect x="0" y="0" width="1359" height="36" fill="#0d1117"/>
+  <circle cx="26" cy="18" r="6" fill="#ff5f57"/>
+  <circle cx="48" cy="18" r="6" fill="#febc2e"/>
+  <circle cx="70" cy="18" r="6" fill="#28c840"/>
+  <text x="679.5" y="22" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#8b949e">flywheel browser + desktop</text>
+  <rect x="17" y="52" width="669.6" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="69" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel log --task signup --kind planned --brief .flywheel/briefs/signup.txt</tspan>
+  </text>
+  <rect x="17" y="72" width="1324.8" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="89" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel browser open 'data:text/html,&lt;h1&gt;Sign up&lt;/h1&gt;&lt;input aria-label=Email&gt;&lt;input type=password aria-label=Password&gt;&lt;button&gt;Save&lt;/button&gt;' --task signup</tspan>
+  </text>
+  <text x="20" y="109" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">opened data:text/html,&lt;h1&gt;Sign up&lt;/h1&gt;&lt;input aria-label=Email&gt;&lt;input type=password aria-label=Password&gt;&lt;button&gt;Save&lt;/button&gt;</tspan>
+  </text>
+  <rect x="17" y="112" width="350.4" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="129" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel browser snapshot --task signup</tspan>
+  </text>
+  <text x="20" y="149" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">- RootWebArea [ref=e1]</tspan>
+  </text>
+  <text x="20" y="169" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  - heading &quot;Sign up&quot; [ref=e2]</tspan>
+  </text>
+  <text x="20" y="189" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">    - StaticText &quot;Sign up&quot; [ref=e3]</tspan>
+  </text>
+  <text x="20" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  - textbox &quot;Email&quot; [ref=e4]</tspan>
+  </text>
+  <text x="20" y="229" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  - textbox &quot;Password&quot; [ref=e5]</tspan>
+  </text>
+  <text x="20" y="249" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">  - button &quot;Save&quot; [ref=e6]</tspan>
+  </text>
+  <text x="20" y="269" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">    - StaticText &quot;Save&quot; [ref=e7]</tspan>
+  </text>
+  <rect x="17" y="272" width="484.8" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="289" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel browser type e4 demo@example.com --task signup</tspan>
+  </text>
+  <text x="20" y="309" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">typed 16 characters into e4</tspan>
+  </text>
+  <rect x="17" y="312" width="409.2" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="329" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel browser type e5 hunter2 --task signup</tspan>
+  </text>
+  <text x="20" y="349" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">flywheel browser: type into e5: refused, it is a password field (flywheel never types passwords)</tspan>
+  </text>
+  <text x="20" y="369" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">(exit 1)</tspan>
+  </text>
+  <rect x="17" y="372" width="350.4" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="389" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel browser click e6 --task signup</tspan>
+  </text>
+  <text x="20" y="409" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">clicked e6</tspan>
+  </text>
+  <rect x="17" y="412" width="342" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="429" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel desktop windows --task signup</tspan>
+  </text>
+  <text x="20" y="449" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">flywheel desktop: unit &quot;signup&quot;'s brief has no `tools: desktop` line; add one to the brief header and re-plan to let it drive the desktop</tspan>
+  </text>
+  <text x="20" y="469" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">(exit 6)</tspan>
+  </text>
+</svg>

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1048" height="692" viewBox="0 0 1048 692" role="img" aria-label="flywheel shell">
+  <rect x="0" y="0" width="1048" height="692" rx="12" fill="#0d1117"/>
+  <rect x="0" y="0" width="1048" height="36" fill="#0d1117"/>
+  <circle cx="26" cy="18" r="6" fill="#ff5f57"/>
+  <circle cx="48" cy="18" r="6" fill="#febc2e"/>
+  <circle cx="70" cy="18" r="6" fill="#28c840"/>
+  <text x="524" y="22" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#8b949e">flywheel shell</text>
+  <rect x="17" y="52" width="736.8" height="14" rx="3" fill="#161b22"/>
+  <text x="20" y="69" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve" fill="#3fb950">$ </tspan><tspan xml:space="preserve">flywheel shell --dir demo --frames --width 120 --height 30 --now 2026-12-16T09:30:00Z</tspan>
+  </text>
+  <text x="20" y="89" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">* flywheel · demo · dev · working 1 · landed 1 · $0.01 · needs you 2</tspan>
+  </text>
+  <text x="20" y="109" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">┌─[1] Workshops────────────────────┐┏━[3] Log━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┌─[4] Browser──────────────────────┐</tspan>
+  </text>
+  <text x="20" y="129" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│Planning    1  30m                │┃09:00:00 login-form planned brief .flywheel/b~┃│09:16:00 login-form open http://l~│</tspan>
+  </text>
+  <text x="20" y="149" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│Build       1  12m                │┃09:00:00 api-docs planned brief .flywheel/bri~┃│09:16:04 login-form snapshot ok   │</tspan>
+  </text>
+  <text x="20" y="169" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│QC          1  16m                │┃09:00:00 retry-budget planned brief .flywheel~┃│09:16:09 login-form type e4 (16 c~│</tspan>
+  </text>
+  <text x="20" y="189" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│Delivery    1  -                  │┃09:00:00 theme-tokens planned brief .flywheel~┃│09:16:12 login-form click e6 ok   │</tspan>
+  </text>
+  <text x="20" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:02:00 login-form dispatched r1 to claude c~┃│09:16:15 login-form screenshot lo~│</tspan>
+  </text>
+  <text x="20" y="229" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:02:05 login-form started session w-login   ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="249" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:03:00 retry-budget dispatched r1 to claude~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="269" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:03:05 retry-budget started session w-retry ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="289" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">└──────────────────────────────────┘┃09:03:10 theme-tokens dispatched r1 to claude~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="309" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">┌─[2] Units────────────────────────┐┃09:10:00 theme-tokens finished r1 rc=0 reason~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="329" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│login-form               building~│┃09:12:00 theme-tokens inspected pass by i-1   ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="349" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│retry-budget             finished~│┃09:13:00 theme-tokens landed 4f2a9c1          ┃└──────────────────────────────────┘</tspan>
+  </text>
+  <text x="20" y="369" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│api-docs                 planned ~│┃09:14:00 retry-budget finished r1 rc=0 reason~┃┌─[5] Desktop──────────────────────┐</tspan>
+  </text>
+  <text x="20" y="389" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:16:00 login-form browser: open http://loca~┃│09:17:00 login-form windows ok    │</tspan>
+  </text>
+  <text x="20" y="409" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:16:04 login-form browser: snapshot         ┃│09:17:03 login-form keys (5 chara~│</tspan>
+  </text>
+  <text x="20" y="429" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:16:09 login-form browser: type e4 (16 char~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="449" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:16:12 login-form browser: click e6         ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="469" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:16:15 login-form browser: screenshot login~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="489" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:17:00 login-form desktop: windows          ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="509" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃09:17:03 login-form desktop: keys (5 characte~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="529" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃needs you: login-form is silent · y act · n s~┃│                                  │</tspan>
+  </text>
+  <text x="20" y="549" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃                                              ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="569" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃                                              ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="589" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃                                              ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">│                                  │┃                                              ┃│                                  │</tspan>
+  </text>
+  <text x="20" y="629" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">└──────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛└──────────────────────────────────┘</tspan>
+  </text>
+  <text x="20" y="649" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve"></tspan>
+  </text>
+  <text x="20" y="669" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e6edf3">
+    <tspan xml:space="preserve">1-5 panes · tab next · : command · / filter · ? keys · y/n/o answer · q quit</tspan>
+  </text>
+</svg>

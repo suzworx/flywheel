@@ -16,7 +16,8 @@ into every worker's context; Claude Code reads CLAUDE.md, which imports this fil
 - internal/flywheel — event log, state, config, run and the OpenCode adapter, gauges/inspect/verify,
   the factory view and rendering, brief headers, init.
 - internal/flywheel/testdata — fixtures; testdata/**/.flywheel/ is re-included in .gitignore.
-- scripts/demo.sh + scripts/termshot.mjs — README screenshots.
+- scripts/demo.sh + scripts/termshot.mjs — the screenshots in docs/assets/; `bash scripts/screenshots.sh`
+  regenerates them. scripts/demo-web.sh — docs/demo/demo.json, the live demo.
 - skills/, docs/, .github/workflows — ci.yml (test on Linux/macOS/Windows, the scale suite, one quick-checks job), release.yml
   (release-please and binaries).
 
