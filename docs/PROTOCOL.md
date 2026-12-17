@@ -1857,6 +1857,11 @@ working exactly as before.
   — its own ledger is the authority for its own worktree, and a unit that passed inspection still
   owns the uncommitted edits made in its worktree afterwards (issue #278). A task that was only
   planned never ran and attributes nothing; a path no such task owns is still `outside`.
+  A changed sibling path that no owner attributes is attributed `"<worktree>: <path> -> not in
+  the unit's runs"` when the unit has run files (`.flywheel/runs/<task>.<attempt>.jsonl`, every
+  attempt) and none names the path's absolute form (forward slashes, backslashes or JSON-escaped
+  backslashes, any case): a worker that writes into another checkout must name that path in a
+  tool call. With no readable run file it stays `outside` (issue #1039).
 
 ### `inspected`
 - Written by: the CLI only, via `flywheel inspect <task> --verdict ... --session ...`.

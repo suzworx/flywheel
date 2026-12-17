@@ -716,6 +716,9 @@ func measureGate(dir, wd, task, attempt, tree, commit, base string, owns []strin
 // claim covers p only while p's current content still hashes to the value
 // recorded on the event (or the path is still absent, for a deletion
 // marker): the lead declared that edit, not the file forever (issue #258).
+// A sibling path nothing else attributes is attributed "<worktree path>:
+// <path> -> not in the unit's runs" when the unit has readable run files and
+// none names its absolute path (issue #1039); with none it stays outside.
 func finishValidate(dir, wd, task, attempt, tree, commit string, owns, needsState []string, events []Event, res GaugeResult) (GaugeResult, error) {
 	unitBase, intRef := dispatchBase(events, task, attempt), ""
 	if unitBase != "" {
@@ -754,6 +757,7 @@ func finishValidate(dir, wd, task, attempt, tree, commit string, owns, needsStat
 			wtPaths = append(wtPaths, p)
 		}
 		sort.Strings(wtPaths)
+		unitNames := runNames(dir, task)
 		for _, wtPath := range wtPaths {
 			wtBase := snap[wtPath]
 			wtChanged, err := changedPaths(wtPath)
@@ -784,6 +788,10 @@ func finishValidate(dir, wd, task, attempt, tree, commit string, owns, needsStat
 					}
 					if landedOwner != "" && landedBlobMatches(wtPath, landedAt, p) {
 						attributed = append(attributed, wtPath+": "+p+" -> "+landedOwner)
+						continue
+					}
+					if named, ok := unitNames(filepath.Join(wtPath, p)); ok && !named {
+						attributed = append(attributed, wtPath+": "+p+" -> not in the unit's runs")
 						continue
 					}
 					outside = append(outside, wtPath+": "+p)
