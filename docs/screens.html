@@ -309,71 +309,71 @@ lead lead-claude-c60c5d · workers 0/4 · landed today 7 · $18.40
 
 <header id="desktop" style="display:grid;gap:12px;scroll-margin-top:84px">
   <h1>Desktop screens</h1>
-  <p class="lede">The same factory as a window: <a href="desktop.html">flywheel desktop</a>, for Windows, macOS and Linux. Each unit reads as a conversation, and every decision is a button that runs a flywheel command, so the ledger records it like any other. These pictures are the real window, rendered from its preview with sample data by <code>bash scripts/desktop-shots.sh</code>. The <a href="desktop-preview/">preview</a> lets you click through it yourself. The desktop app is on <a href="https://github.com/suzworx/flywheel/pull/1037">#1037</a> and not yet on main, so each screen is marked building.</p>
+  <p class="lede">The same factory as a window: <a href="desktop.html">flywheel desktop</a>, for Windows, macOS and Linux. Each unit reads as a conversation, and every decision is a button that runs a flywheel command, so the ledger records it like any other. These pictures are the real window, rendered from its preview with sample data by <code>bash scripts/desktop-shots.sh</code>. The <a href="desktop-preview/">preview</a> lets you click through it yourself.</p>
 </header>
 
 <section id="d-home">
-  <div class="meta"><h2>Home</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>Home</h2><span class="status shipped">shipped</span></div>
   <p>Describe the work in the composer; the lead proposes units as cards you approve. <b>Factory today</b> counts Planning, Build, QC and Delivered, with first-pass yield, reworks per unit, spend and busy workers. <b>Needs you</b> holds the units waiting for your verdict. The sidebar groups every unit: Needs you, In flight, Sent back, Landed today and Earlier.</p>
   <img class="shot" src="assets/desktop-home.png" width="1440" height="900" loading="lazy" alt="Home: a composer asking what the factory should build, Factory today with four stage counts, figures, and Needs you cards with Accept and View diff.">
 </section>
 
 <section id="d-unit">
-  <div class="meta"><h2>A unit, ready for your verdict</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>A unit, ready for your verdict</h2><span class="status shipped">shipped</span></div>
   <p>The worker's turns end in the checks <b>flywheel measured</b>, not the ones the worker claimed. Then the verdict: <b>Accept</b> or <b>Send back with a note</b>. A stepper across the top shows the stage and the cycle clock; the inspector on the right holds the brief, files, cost and history.</p>
   <img class="shot" src="assets/desktop-unit.png" width="1440" height="900" loading="lazy" alt="A unit conversation: the worker's summary with a gate table, six checks measured by flywheel, and a verdict panel with Accept, Send back with a note and View diff; the inspector shows the brief.">
 </section>
 
 <section id="d-live">
-  <div class="meta"><h2>A unit while the worker builds</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>A unit while the worker builds</h2><span class="status shipped">shipped</span></div>
   <p>Turns stream in live: every tool call is a row (read, grep, run, edit with its +/− lines) that opens to its full input and output. Attempts are tabs, so earlier attempts stay one click away.</p>
   <img class="shot" src="assets/desktop-live.png" width="1440" height="900" loading="lazy" alt="A building unit on Attempt 3: a list of tool calls (read, grep, run, edit with line counts), the worker's words between them, and a Working indicator.">
 </section>
 
 <section id="d-fix">
-  <div class="meta"><h2>Sent back, ready for the fix</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>Sent back, ready for the fix</h2><span class="status shipped">shipped</span></div>
   <p>A send-back keeps your note. The next dispatch resumes the same worker session with it, as <b>Fix 1</b>, and the conversation continues where it stopped.</p>
   <img class="shot" src="assets/desktop-fix.png" width="1440" height="900" loading="lazy" alt="A unit sent back by the lead with a note, and a panel offering Send the note to Claude Haiku 5.5, a worker picker and View diff.">
 </section>
 
 <section id="d-failed">
-  <div class="meta"><h2>A worker that never started</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>A worker that never started</h2><span class="status shipped">shipped</span></div>
   <p>A dispatch that fails shows the real error and offers <b>Dispatch again</b>, a different worker, or a question to the lead.</p>
   <img class="shot" src="assets/desktop-failed.png" width="1440" height="900" loading="lazy" alt="A failed unit: The worker did not start, with the error that opencode is not on PATH, and buttons Dispatch again, a worker picker and Ask the lead.">
 </section>
 
 <section id="d-diff">
-  <div class="meta"><h2>The changes</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>The changes</h2><span class="status shipped">shipped</span></div>
   <p>Every edit opens in the diff viewer: a file list, the patch with changed words marked, <b>Unified</b> or <b>Split</b>, and the verdict bar at the bottom, so you judge while you read.</p>
   <img class="shot" src="assets/desktop-diff.png" width="1440" height="900" loading="lazy" alt="The diff viewer: a file list with line counts, a unified patch with removed and added lines, Unified and Split toggles, and a verdict bar with Accept and Send back.">
 </section>
 
 <section id="d-line">
-  <div class="meta"><h2>The line</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>The line</h2><span class="status shipped">shipped</span></div>
   <p>The floor on its 15-minute cycle: each stage with its count, budget and the units in it, the <b>Stopped</b> list (failed, stalled, silent or over budget), and the shops after delivery.</p>
   <img class="shot" src="assets/desktop-line.png" width="1440" height="900" loading="lazy" alt="The line: seven stage cards with counts, budgets and late times, the cycle clock, a Stopped list of six units, the after-delivery shops and the Control room and Tool room.">
 </section>
 
 <section id="d-stage">
-  <div class="meta"><h2>A stage</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>A stage</h2><span class="status shipped">shipped</span></div>
   <p>Opening a stage lists the units in it now, with time in stage, worker, last tool call and checks.</p>
   <img class="shot" src="assets/desktop-stage.png" width="1440" height="900" loading="lazy" alt="The QC stage view: stage tabs, and a table of the four units in QC with time in stage, worker, last tool call and checks.">
 </section>
 
 <section id="d-history">
-  <div class="meta"><h2>History</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>History</h2><span class="status shipped">shipped</span></div>
   <p>Every unit by day, filtered by range and outcome and searchable by title, id or model. A unit's own history is the inspector's History tab.</p>
   <img class="shot" src="assets/desktop-history.png" width="1440" height="900" loading="lazy" alt="History: range and outcome filters, a search box, and units grouped by day with outcome, attempts, model, cost and last update.">
 </section>
 
 <section id="d-open">
-  <div class="meta"><h2>Open a project</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>Open a project</h2><span class="status shipped">shipped</span></div>
   <p>With no project open: the folder picker, your recent projects, and the hint that a project is a git repository with a <code>.flywheel</code> ledger.</p>
   <img class="shot" src="assets/desktop-open.png" width="1440" height="900" loading="lazy" alt="Open a project: a button for the folder picker, two recent projects, and a hint to run flywheel init.">
 </section>
 
 <section id="d-dark">
-  <div class="meta"><h2>Dark</h2><span class="status building">building</span></div>
+  <div class="meta"><h2>Dark</h2><span class="status shipped">shipped</span></div>
   <p>The window follows the system's light or dark setting.</p>
   <div class="pair">
     <img class="shot" src="assets/desktop-home-dark.png" width="1440" height="900" loading="lazy" alt="Home in the dark theme.">
