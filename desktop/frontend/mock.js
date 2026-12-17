@@ -49,6 +49,8 @@
   add({ id: "duplicate-warn", title: "Duplicate-work warning", phase: "landed", attempts: ["r1"], owns: ["internal/flywheel/plan.go"], cost: 0.0451, ago: 8600, commit: "468f4bc" });
   add({ id: "plan-branch-warn", title: "fw/<id> branch warning", phase: "landed", attempts: ["r1", "r2"], owns: ["cmd/flywheel/plan_cmd.go"], cost: 0.0188, ago: 9100, commit: "62e5c8b", notes: { r1: "the warning must name the branch, not the task" } });
   add({ id: "owns-drift", title: "Record the lead session in state", phase: "finished", attempts: ["r1"], owns: ["internal/flywheel/lead.go"], ownsFail: true, cost: 0.0261, ago: 400 });
+  // a long OpenCode attempt: 200 tool rows, each step ending with the finish reason "tool-calls"; grows while open
+  add({ id: "long-guide", title: "Desktop user guide", phase: "building", attempts: ["r1", "r2", "r3"], model: "opencode-go/deepseek-v4-pro", worker: "deepseek", owns: ["docs/desktop-guide.md"], cost: 0.4120, ago: 900 });
   add({ id: "desktop-service", title: "desktop service methods", phase: "failed", attempts: ["r1"], model: "opencode-go/deepseek-v4-pro", worker: "deepseek", owns: ["desktop/app.go"], cost: 0, ago: 2313 });
 
   // a week and a half of history
@@ -170,7 +172,19 @@
       { kind: "finish", text: "finished r1 · 24 steps · $0.0204 · wrote 2 files" },
     ],
   };
+  function longTurns() {
+    const out = [{ kind: "text", text: "Writing the guide section by section; checking every command it names." }];
+    const tools = ["read", "grep", "bash", "edit", "read", "bash"];
+    for (let i = 0; i < 200; i++) {
+      const tool = tools[i % tools.length];
+      out.push({ kind: "tool", tool, detail: tool === "bash" ? "flywheel help " + ["run", "validate", "inspect", "land", "verify"][i % 5] : "docs/desktop-guide.md", text: tool === "bash" ? "exit 0\nusage: flywheel …" : tool === "edit" ? "+" + (3 + (i % 9)) + " −1" : (40 + i) + " lines" });
+      out.push({ kind: "step", text: "tool-calls" });
+      if (i % 40 === 39) out.push({ kind: "text", text: "Section " + ((i + 1) / 40) + " done; moving on." });
+    }
+    return out;
+  }
   function turnsFor(id, a) {
+    if (id === "long-guide") return longTurns();
     if (SCRIPTS[id + "/" + a]) return SCRIPTS[id + "/" + a];
     const u = units.find((x) => x.id === id) || { owns: [], files: [], notes: {}, cost: 0, attempts: [a] };
     const k = u.attempts.indexOf(a);
@@ -271,6 +285,7 @@
       if (fu && fu.phase === "failed" && a === lastAttempt(fu)) return delay({ turns: [], offset: 0 });
       let all = shape(id, a, turnsFor(id, a));
       if (id === "theme-tokens") all = livePages(all);
+      if (id === "long-guide" && a === "r3") { const upto = Math.min(all.length, (offset || 0) ? offset + 2 : all.length - 160); return delay({ turns: all.slice(offset, upto), offset: upto }); }
       let upto = all.length;
       if (id === "theme-tokens") { upto = Math.min(all.length, reveal); if (offset >= reveal) reveal++; }
       return delay({ turns: all.slice(offset, upto), offset: upto });

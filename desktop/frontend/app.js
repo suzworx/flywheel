@@ -9,7 +9,8 @@
 (() => {
   "use strict";
 
-  const UNITS_MS = 4000, TURNS_MS = 2000, COST_MS = 20000, PAGE = 40;
+  // ?fast (preview only) refreshes every 3 s to test the conversation under churn
+  const UNITS_MS = /[?&]fast/.test(location.search) ? 3000 : 4000, TURNS_MS = 2000, COST_MS = 20000, PAGE = 40;
   const GROUPS = [["needs-you", "Needs you"], ["in-flight", "In flight"], ["in-review", "Sent back"], ["landed-today", "Landed today"], ["earlier", "Earlier"]];
   const STAGES = ["Intake", "Planning", "Design", "Test design", "Build", "QC", "Delivery"];
   const BUDGET = { Intake: 60, Planning: 60, Design: 120, "Test design": 120, Build: 300, QC: 120, Delivery: 120 };
@@ -339,6 +340,8 @@
     const { res } = gateResults(seg);
     return Object.keys(res).length >= (u.gates || []).length && !checkFailures(u, seg).length;
   }
+  // OpenCode ends every step with a finish reason ("tool-calls", "stop", "length"): noise between tool rows
+  const reasonOnly = (t) => (t.kind === "step" || t.kind === "finish") && /^(tool[-_ ]?calls|stop|length|end[-_ ]turn|unknown|other)?$/i.test(String(t.text || "").trim());
   function mergedTurns(id, a) {
     const t = S.turns[id + "/" + a]; if (!t) return [];
     const out = []; const byId = {};
@@ -366,6 +369,7 @@
   function back() { const r = S.back.pop(); S.route = r || { view: "home" }; onRoute({}); }
   function onRoute(opts) {
     const r = S.route;
+    if ((r.view === "unit" || r.view === "draft") && !r.focus) S.pinNext = true;
     if ((r.view === "unit" || r.view === "diff") && r.id !== S.unitId) { S.unitId = r.id; S.unit = null; S.unitErr = ""; S.selFile = r.path || null; loadUnit(); }
     if (r.view === "unit" || r.view === "diff") markSeen(r.id);
     if (r.view === "diff") loadDiff(r.id);
@@ -389,17 +393,19 @@
   }
   function refreshView() {
     const ae = document.activeElement; const k = ae && ae.dataset ? ae.dataset.key : null;
-    const sc = document.querySelector(".view .scroller"); const top = sc ? sc.scrollTop : 0;
+    const sc = document.querySelector("#view .scroller:not(#convo)"); const top = sc ? sc.scrollTop : 0;
     render(true);
-    const sc2 = document.querySelector(".view .scroller"); if (sc2) sc2.scrollTop = top;
+    const sc2 = document.querySelector("#view .scroller:not(#convo)"); if (sc2) sc2.scrollTop = top;
     if (k) { const e = document.querySelector(`[data-key="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
   }
   function render(keep) {
     drawSidebar();
     const view = $("view"); const r = S.route;
     view.classList.toggle("enter", !keep);
+    const cs = keep && !S.pinNext ? convoState() : null;
     const draw = !projectReady() ? drawWelcome : { home: drawHome, line: drawLine, stage: drawStage, history: drawHistory, draft: drawDraft, unit: drawUnit, diff: drawDiff }[r.view] || drawHome;
     fill(view, draw());
+    if (S.pinNext && $("convo")) { S.pinNext = false; restoreConvo({ pinned: true }); } else if (cs) restoreConvo(cs);
     drawInspector();
     document.title = S.project && S.project.dir ? repoName() + " — flywheel" : "flywheel";
     if (!keep) requestAnimationFrame(() => view.classList.remove("enter"));
@@ -695,9 +701,39 @@
   }
   function convoBox(col) {
     const c = h("div", { class: "convo scroller", id: "convo" }, col);
-    c.addEventListener("scroll", () => c.classList.toggle("scrolled", c.scrollTop > 4));
-    return c;
+    const jump = h("button", { class: "jump", id: "jump", type: "button", hidden: true, onclick: () => toBottom() }, icon("down", 14, 2.5), "Jump to latest");
+    c.addEventListener("scroll", () => { c.classList.toggle("scrolled", c.scrollTop > 4); updateJump(); }, { passive: true });
+    return h("div", { class: "convo-wrap" }, c, jump);
   }
+  // the conversation's scroll: pinned (within 40px of the end) stays pinned; otherwise the row at the top stays put
+  let convoPinned = true;
+  const distEnd = (c) => c.scrollHeight - c.scrollTop - c.clientHeight;
+  function convoState() {
+    const c = $("convo"); if (!c) return null;
+    const pinned = distEnd(c) <= 40; convoPinned = pinned;
+    let anchor = null;
+    if (!pinned) {
+      const top = c.getBoundingClientRect().top;
+      for (const el of c.querySelectorAll("[data-key]")) { const r = el.getBoundingClientRect(); if (r.height && r.bottom > top) { anchor = { key: el.dataset.key, off: r.top - top }; break; } }
+    }
+    return { pinned, top: c.scrollTop, anchor };
+  }
+  function restoreConvo(st) {
+    const c = $("convo"); if (!c || !st) return;
+    let set = -1;
+    const apply = () => {
+      if (set >= 0 && Math.abs(c.scrollTop - set) > 1) return; // the owner scrolled meanwhile
+      if (st.pinned) c.scrollTop = c.scrollHeight;
+      else {
+        c.scrollTop = st.top;
+        const el = st.anchor && c.querySelector(`[data-key="${CSS.escape(st.anchor.key)}"]`);
+        if (el) { const d = el.getBoundingClientRect().top - c.getBoundingClientRect().top - st.anchor.off; if (Math.abs(d) > 1) c.scrollTop += d; }
+      }
+      set = c.scrollTop; convoPinned = distEnd(c) <= 40; updateJump();
+    };
+    apply(); requestAnimationFrame(apply);
+  }
+  function updateJump() { const c = $("convo"), j = $("jump"); if (c && j) j.hidden = distEnd(c) <= c.clientHeight; }
   function askItem(it, owner) {
     if (it.kind === "result") return resultCard(it);
     if (it.kind === "started") return sysLine("st:" + it.at, "Started on " + workerLabel(it.worker) + " · following the unit", [], { icon: "bolt" });
@@ -806,18 +842,23 @@
   }
 
   // ------------------------------------------------------------------ unit conversation
+  // a cheap signature: the ledger rows and the figures the page shows; updated_at when the service sends it
+  function unitSig(u) {
+    if (!u) return "";
+    const tl = u.timeline || [];
+    return JSON.stringify([u.updated_at || "", u.status, tl.length, tl.length ? tl[tl.length - 1] : null, (u.attempts || []).length, u.cost, u.steps, u.commit, u.tree, (u.files || []).length, (u.brief_text || "").length]);
+  }
   async function loadUnit() {
     const id = S.unitId; if (!id) return;
     let u;
     try { u = await call("Unit", id); } catch (e) { if (S.unitId === id) { S.unitErr = errText(e); if (!S.unit) refreshView(); } return; }
     if (!u || S.unitId !== id) return;
-    const changed = JSON.stringify(u) !== JSON.stringify(S.unit);
-    const first = !S.unit;
+    const changed = unitSig(u) !== unitSig(S.unit);
     S.unit = u; S.unitErr = "";
     const a = selAttempt(); if (a) loadTurns(id, a);
-    if (changed && /unit|diff/.test(S.route.view)) { refreshView(); if (first && S.route.view === "unit" && !S.route.focus) toBottom(); }
+    if (changed && /unit|diff/.test(S.route.view)) refreshView();
   }
-  function toBottom() { requestAnimationFrame(() => { const c = $("convo"); if (c) c.scrollTop = c.scrollHeight; }); }
+  function toBottom() { if ($("convo")) { restoreConvo({ pinned: true }); convoPinned = true; } }
   async function loadTurns(id, attempt) {
     const key = id + "/" + attempt;
     const t = (S.turns[key] = S.turns[key] || { list: [], offset: 0, loaded: false, busy: false });
@@ -838,18 +879,19 @@
     const ae = document.activeElement; const convo = $("convo");
     if (!convo || S.route.view !== "unit") return;
     if (ae && /TEXTAREA|INPUT/.test(ae.tagName) && convo.contains(ae)) return;
-    const atBottom = convo.scrollHeight - convo.scrollTop - convo.clientHeight < 60; const top = convo.scrollTop;
+    const st = convoState();
     const k = ae && ae.dataset ? ae.dataset.key : null;
     fill(convo, h("div", { class: "col" }, unitItems()));
-    convo.scrollTop = atBottom ? convo.scrollHeight : top;
+    restoreConvo(st);
     if (k) { const e = convo.querySelector(`[data-key="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
   }
   function rerenderConvo(stick) {
     if (S.route.view === "draft") {
       const convo = $("convo"); const d = S.drafts.find((x) => x.id === S.route.id);
       if (!convo || !d) return;
+      const st = convoState();
       fill(convo, h("div", { class: "col" }, d.items.map((it) => askItem(it, d))));
-      if (stick) convo.scrollTop = convo.scrollHeight;
+      restoreConvo(stick ? { pinned: true } : st);
       drawSidebar();
     } else if (S.route.view === "unit") { refreshConvoOnly(); if (stick) toBottom(); }
   }
@@ -861,7 +903,7 @@
       h("div", { class: "ttl" }, h("h1", { title }, title),
         h("div", { class: "meta" }, h("span", { class: "mono" }, id), " · ", h("span", { class: "st-" + st.tone }, st.label), lu.model ? " · " + shortModel(lu.model) : "", " · ", h("span", { class: "num" }, money(u ? u.cost : lu.cost)))),
       u && (u.attempts || []).length > 1 ? h("div", { class: "seg", role: "group", "aria-label": "Attempt" }, u.attempts.map((x) =>
-        h("button", { class: "seg-b", type: "button", "aria-pressed": String(x === a), title: x, onclick: () => { go({ ...r, attempt: x, focus: undefined, focusLabel: undefined }, { replace: true }); loadTurns(id, x); toBottom(); } }, attLabel(x)))) : null,
+        h("button", { class: "seg-b", type: "button", "aria-pressed": String(x === a), title: x, onclick: () => { go({ ...r, attempt: x, focus: undefined, focusLabel: undefined }, { replace: true }); loadTurns(id, x); } }, attLabel(x)))) : null,
       h("span", { class: "acts" },
         h("button", { class: "iconbtn lg", type: "button", "aria-pressed": String(inspVisible()), "aria-label": "Brief and files panel", title: "Brief and files", onclick: () => { S.inspOpen = !inspVisible(); refreshView(); } }, icon("panel", 18)),
         menuButton(h("button", { class: "iconbtn lg", type: "button", "aria-label": "More actions", title: "More actions" }, icon("more", 18, 2.5)), "down", () => {
@@ -875,7 +917,6 @@
     const comp = composer({ label: "Message the lead", placeholder: "Reply to the lead about " + title + "…", plus: true, hint: "The lead answers; nothing lands without your OK.",
       getWorker: () => workerFor(id), setWorker: (w) => (S.unitWorker[id] = w),
       value: local(id).ui.composer || "", onInput: (v) => (local(id).ui.composer = v), onSend: (t) => ask(local(id), t, "About unit " + id + ": ") });
-    if (!r.focus) toBottom();
     return h("div", { class: "pane" }, crumbs(unitCrumbs(r, r.focusLabel ? [[r.focusLabel, null]] : [])), head, stepper(id, u, lu), convoBox(h("div", { class: "col" }, unitItems())), h("div", { class: "composer-wrap" }, comp.box));
   }
   function stepper(id, u, lu) {
@@ -946,7 +987,7 @@
     if (!fail) out.push(workerMessage(u, lu, seg, fin, live0));
     if (fin) {
       const raw = seg.events.filter((e) => e.kind === "finished");
-      const finTurn = mergedTurns(id, a).filter((t) => t.kind === "finish");
+      const finTurn = mergedTurns(id, a).filter((t) => t.kind === "finish" && !reasonOnly(t)).slice(-1);
       if (fail) out.push(h("div", { class: "panel verdict bad" }, h("div", null, h("b", null, failureTitle(fail) + ".")),
         h("pre", { class: "note-raw" }, fin.note || fin.e.line),
         actionable ? h("div", { class: "acts-row" },
@@ -987,11 +1028,13 @@
   function workerMessage(u, lu, seg, fin, live0) {
     const id = u.task; const a = seg.attempt;
     const t = S.turns[id + "/" + a]; if (!t) loadTurns(id, a);
-    const list = mergedTurns(id, a).filter((x) => x.kind !== "finish");
+    const list = mergedTurns(id, a).filter((x) => x.kind !== "finish" && !reasonOnly(x));
     const L = local(id);
     const body = h("div", { class: "mbody tight" }, h("div", { class: "who" }, h("b", null, "Worker"), " ", h("span", { class: "t" }, "· " + attLabel(a) + (live0 ? " · working" : ""))));
     const showAll = L.ui.more && L.ui.more[a]; const MAX = 60;
-    const start = !showAll && list.length > MAX ? list.length - MAX : 0;
+    const want = list.length > MAX ? list.length - MAX : 0; const prev = (L.ui.win || {})[a];
+    const start = showAll ? 0 : convoPinned || prev === undefined ? want : Math.min(prev, want);
+    L.ui.win = { ...(L.ui.win || {}), [a]: start };
     if (start) body.append(h("button", { class: "btn sm", type: "button", style: "align-self:flex-start", onclick: () => { L.ui.more = { ...(L.ui.more || {}), [a]: true }; refreshView(); } }, "Show " + start + " earlier turns"));
     let tools = null; let lastIdx = -1;
     list.forEach((turn, idx) => { if (turn.kind === "tool") lastIdx = idx; });
@@ -1635,6 +1678,11 @@
       if (mod && !e.shiftKey && k === "n") { e.preventDefault(); goHome(true); return; }
       if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); back(); return; }
       if (!typing && e.key === "/") { e.preventDefault(); openPalette(); return; }
+      if (!typing && (e.key === "End" || e.key === "Home") && $("convo") && $("palette").hidden) {
+        e.preventDefault(); const c = $("convo");
+        if (e.key === "End") toBottom(); else { c.scrollTop = 0; convoPinned = false; updateJump(); }
+        return;
+      }
       if (e.key === "Escape") {
         if (!$("palette").hidden) { closePalette(); return; }
         if (openMenu) { closeMenu(); return; }

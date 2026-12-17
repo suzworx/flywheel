@@ -565,3 +565,9 @@ button.ucard.ucard-h { border: 1px solid var(--line); border-radius: 12px; paddi
 .cmdchip .mono { font-size: 12px; }
 
 button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* conversation scroll: the wrapper holds the jump pill over the scroller */
+.convo-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.jump { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-input); background: var(--surface); color: var(--text); font: var(--t13); font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); z-index: 3; }
+.jump:hover { border-color: var(--accent); }
+.jump[hidden] { display: none; }
