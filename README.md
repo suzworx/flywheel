@@ -153,7 +153,7 @@ The site renders all of these: **[suzworx.github.io/flywheel](https://suzworx.gi
 
 Flywheel is built by flywheel. Sujeet ([@suzworx](https://github.com/suzworx)) runs its
 development as a factory: the flywheel harness dispatches the workers, measures their work and
-lands it, and he makes the calls that need judgement.
+lands it, and Sujeet makes the calls that need judgement.
 
 - From v0.3.0 on, flywheel's own features (`flywheel run`, the gauges `validate`, `inspect` and
   `verify`, the `flywheel factory` view), the CLI help and flag fixes, and the factory design
