@@ -1,0 +1,68 @@
+name: desktop
+
+# Builds flywheel-desktop (the Wails window over the flywheel harness) for Windows,
+# macOS and Linux. It is its own module under desktop/, so the CLI stays standard
+# library only; Wails needs cgo on macOS and Linux, so each OS builds on its own runner.
+on:
+  pull_request:
+    paths: ['desktop/**', 'internal/flywheel/**', '.github/workflows/desktop.yml']
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'internal/flywheel/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-amd64
+            exe: .exe
+            ldflags: -H windowsgui -s -w
+          - os: macos-latest
+            name: macos-arm64
+            exe: ''
+            ldflags: -s -w
+          - os: ubuntu-24.04
+            name: linux-amd64
+            exe: ''
+            ldflags: -s -w
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - name: Linux webview libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb
+      - name: vet
+        working-directory: desktop
+        run: go vet ./...
+      - name: gofmt
+        working-directory: desktop
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: test
+        working-directory: desktop
+        run: go test -count=1 ./...
+      - name: build
+        run: |
+          mkdir -p dist
+          (cd desktop && CGO_ENABLED=1 go build -tags production -ldflags "${{ matrix.ldflags }}" -o ../dist/flywheel-desktop${{ matrix.exe }} .)
+          go build -o dist/flywheel${{ matrix.exe }} ./cmd/flywheel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flywheel-desktop-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
