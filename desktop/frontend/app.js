@@ -313,6 +313,17 @@
     }
     return out;
   }
+  // the untriaged signal list from a land refusal (T9): "task X has 2 untriaged signal(s)
+  // (r1 permission-denied, r1 no-plan)" → [{attempt, name}]. The panel reads this, not the
+  // timeline, so it shows exactly the signals the CLI refused on.
+  function triageSignals(text) {
+    const m = String(text || "").match(/\(([rc]\d+ [\w-]+(?:, [rc]\d+ [\w-]+)*)\)/);
+    if (!m) return [];
+    return m[1].split(/,\s*/).map((s) => {
+      const [attempt, name] = s.split(/\s+/);
+      return { attempt, name };
+    });
+  }
   function startFailure(fin) {
     if (!fin) return null;
     const r = fin.reason;
@@ -920,6 +931,9 @@
       // a background start: no exit code to show; the unit's real state follows from Units()
       if (r.code === 0) { L.items.push({ kind: "started", worker: arg, at: Date.now() }); toast("Started " + label + " on " + workerLabel(arg), "", S.route.id === id ? null : ["Open", () => openUnit(id)]); }
       else { L.items.push({ kind: "result", label: action + " " + id, ...r, at: Date.now() }); banner("Dispatch " + id + " did not start: " + (String(r.output || "").trim().split("\n").pop() || "exit " + r.code)); }
+    } else if (r && action === "triage") {
+      // the triage form removes the signal and toasts on success; a failure is just a banner
+      if (r.code !== 0) banner("Recording the learning failed: " + String(r.output || "").trim().split("\n").pop());
     } else if (r && !triage) {
       L.items.push({ kind: "result", label: action + " " + id, ...r, at: Date.now() });
       if (r.code !== 0) banner(action + " " + id + " exited " + r.code + (r.output ? ": " + String(r.output).trim().split("\n").pop() : ""));
@@ -927,8 +941,8 @@
       else if (action === "accept") { L.ui.justAccepted = Date.now(); toast("Accepted " + label + " · land when you are ready"); }
       else toast({ validate: "Measured the checks of ", sendBack: "Sent back ", accept: "Accepted " }[action] + label);
     } else if (triage) {
-      // land refused on untriaged signals (T9): ask for a written reason, not an error
-      L.ui.landTriage = true;
+      // land refused on untriaged signals (T9): list them and ask for a learning or a reason
+      L.ui.landTriage = triageSignals(String(r.output || ""));
       refreshView();
     }
     // the service drops its cache on writes: read the new state now, not at the next poll
@@ -1266,27 +1280,80 @@
     if (accepted) return { kind: ready ? "land" : "unmeasured", accepted: true };
     return { kind: ready ? "verdict" : "unmeasured" };
   }
-  // Land refused on untriaged signals (T9): list each signal and land only with a written
-  // reason, which the ledger records. The list and its notes come from the timeline's signals.
+  // Land refused on untriaged signals (T9): list each signal from the refusal text, record a
+  // learning for each, and land only with a written reason (which the ledger records). Once
+  // every signal is triaged, Land needs no reason.
   function landTriagePanel(u) {
     const id = u.task; const L = local(id);
-    const sigs = signalsOf(u);
-    const panel = h("div", { class: "panel verdict" },
-      h("div", null, h("b", null, "Land waits on untriaged signals."), " " + plural(sigs.length, "signal") + " the worker left untriaged. Land only with a written reason."),
-      h("ul", { class: "faillist" }, sigs.map((s) => h("li", null,
-        h("b", null, attLabel(s.attempt)), " · " + s.words, s.note ? h("span", { class: "muted" }, " — " + s.note) : null))));
+    const noteFor = {};
+    for (const s of signalsOf(u)) noteFor[s.attempt + " " + s.name] = s.note;
+    const sigs = L.ui.landTriage || [];
+    const panel = h("div", { class: "panel verdict" });
+    if (sigs.length) {
+      panel.append(
+        h("div", null, h("b", null, "Land waits on untriaged signals."), " " + plural(sigs.length, "signal") + " the worker left untriaged. Record a learning for each, or land with a written reason."),
+        h("ul", { class: "faillist" }, sigs.map((s) => {
+          const note = noteFor[s.attempt + " " + s.name] || "";
+          return h("li", { class: "sigrow" },
+            h("div", { class: "sighead" },
+              h("span", { class: "grow" }, h("b", null, attLabel(s.attempt)), " · " + signalWords(s.name), note ? h("span", { class: "muted" }, " — " + note) : null),
+              h("button", { class: "linkbtn", type: "button", onclick: () => { s.open = !s.open; refreshView(); } }, s.open ? "Hide the form" : "Record a learning")),
+            s.open ? triageForm(u, L, s, note) : null);
+        })),
+        landReasonBox(id, L, !sigs.some((s) => s.open)));
+    } else {
+      panel.append(
+        h("div", null, h("b", null, "Every signal is triaged."), " Land now."),
+        h("div", { class: "acts-row" }, h("button", { class: "btn pri", type: "button", onclick: () => act("land", id) }, "Land")));
+    }
+    return panel;
+  }
+  // the reason textarea and "Land with this reason", shown while any signal remains
+  function landReasonBox(id, L, focus) {
     const ta = h("textarea", { class: "field", "aria-label": "Why is it safe to land?", placeholder: "Why is it safe to land?" });
-    ta.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); L.ui.landTriage = false; refreshView(); } });
-    panel.append(h("div", { class: "sendback" }, ta, h("div", { class: "acts-row" },
+    ta.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); L.ui.landTriage = null; refreshView(); } });
+    const box = h("div", { class: "sendback" }, ta, h("div", { class: "acts-row" },
       h("button", { class: "btn pri", type: "button", onclick: async () => {
         const reason = (ta.value || "").trim();
         if (!reason) { ta.focus(); ta.setAttribute("aria-invalid", "true"); return; }
-        L.ui.landTriage = false;
+        L.ui.landTriage = null;
         await act("land", id, reason);
       } }, "Land with this reason"),
-      h("button", { class: "linkbtn", type: "button", onclick: () => { L.ui.landTriage = false; refreshView(); } }, "Cancel"))));
-    setTimeout(() => ta.focus(), 0);
-    return panel;
+      h("button", { class: "linkbtn", type: "button", onclick: () => { L.ui.landTriage = null; refreshView(); } }, "Cancel")));
+    if (focus) setTimeout(() => ta.focus(), 0);
+    return box;
+  }
+  // the inline form under one signal: a learning recorded with flywheel feedback add
+  function triageForm(u, L, s, note) {
+    const id = u.task;
+    const field = (label, input) => h("label", { class: "tfield" }, h("span", { class: "tfield-l" }, label), input);
+    const title = h("input", { class: "field", type: "text", value: signalWords(s.name), "aria-label": "Title" });
+    const observed = h("textarea", { class: "field", rows: "2", value: note || attLabel(s.attempt) + " " + signalWords(s.name) + ".", "aria-label": "What happened" });
+    const ask = h("textarea", { class: "field", rows: "2", "aria-label": "What should change", placeholder: "The corrective action (required)" });
+    const sev = h("select", { class: "field", "aria-label": "Severity" },
+      h("option", { value: "P2" }, "P2"), h("option", { value: "P1" }, "P1"), h("option", { value: "P0" }, "P0"));
+    sev.value = "P2";
+    const scope = h("select", { class: "field", "aria-label": "Where the learning goes" },
+      h("option", { value: "project" }, "Keep it in this project"), h("option", { value: "flywheel" }, "Send to flywheel upstream"));
+    const record = async () => {
+      // every field feedback add requires: mark and focus the first empty one
+      const empty = [title, observed, ask].find((x) => !x.value.trim());
+      if (empty) { empty.setAttribute("aria-invalid", "true"); empty.focus(); return; }
+      const a = ask.value.trim();
+      const r = await act("triage", id, JSON.stringify({ signal: s.name, severity: sev.value, title: title.value.trim(), observed: observed.value.trim(), ask: a, scope: scope.value, evidence: "" }));
+      if (r && r.code === 0) {
+        L.ui.landTriage = (L.ui.landTriage || []).filter((x) => x !== s);
+        toast("Learning recorded");
+        refreshView();
+      }
+    };
+    setTimeout(() => ask.focus(), 0);
+    return h("div", { class: "tform" },
+      field("Title", title), field("What happened", observed), field("What should change (required)", ask),
+      field("Severity", sev), field("Where the learning goes", scope),
+      h("div", { class: "acts-row" },
+        h("button", { class: "btn pri sm", type: "button", onclick: record }, "Record"),
+        h("button", { class: "linkbtn", type: "button", onclick: () => { s.open = false; refreshView(); } }, "Cancel")));
   }
   function verdictItems(u, lu, seg) {
     const id = u.task; const L = local(id); const v = verdictState(u, lu, seg);

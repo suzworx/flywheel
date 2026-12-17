@@ -551,6 +551,11 @@ button.ucard.ucard-h { border: 1px solid var(--line); border-radius: 12px; paddi
 .srow .dot, .srow .mark { margin-right: 6px; vertical-align: middle; }
 .line > *, .home > *, .col > * { flex-shrink: 0; }
 .faillist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font: var(--t13); } .faillist .mono { font-size: 12px; overflow-wrap: anywhere; }
+.sigrow { display: flex; flex-direction: column; gap: 6px; }
+.sighead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tform { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.tfield { display: flex; flex-direction: column; gap: 3px; font: var(--t13); }
+.tfield-l { font: var(--t12); font-weight: 600; color: var(--muted); }
 
 /* no project / no ledger */
 .welcome { flex: 1; overflow-y: auto; display: flex; justify-content: center; padding: 12vh 24px 48px; background: var(--bg); }

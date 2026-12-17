@@ -143,8 +143,10 @@ A send-back saves your note, and the next dispatch resumes the worker with it. I
 Accept and Land are blocked and the window names the failing check; you can measure again or send
 back. A worker that never started shows its error and a **Dispatch again** button. Land asks for
 confirmation first. When signals are untriaged, the window lists them and lands only with a
-written reason. The ledger records that reason. A worker picker sits in the composer, next to a
-box to message the lead about the unit.
+written reason; the ledger records that reason. Each signal can instead be triaged by recording a
+learning (flywheel feedback add), kept in the project or sent upstream, and once every signal is
+triaged, Land needs no reason. A worker picker sits in the composer, next to a box to message the
+lead about the unit.
 
 ### The line
 

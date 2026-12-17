@@ -29,7 +29,7 @@
   function add(u) {
     const d = {
       model: "claude-haiku-5-5", worker: "claude-haiku", gates: GO_GATES, attempts: [], verdict: "", cost: 0,
-      title: "", notes: {}, ...u,
+      title: "", notes: {}, triaged: [], ...u,
     };
     d.files = d.files || d.owns.map((p) => ({ path: p, added: 4 + Math.floor(rand() * 60), deleted: Math.floor(rand() * 12) }));
     units.push(d);
@@ -100,6 +100,11 @@
   }
   const lastAttempt = (u) => u.attempts[u.attempts.length - 1] || "";
   const listUnit = (u) => ({ id: u.id, title: u.title, status: statusOf(u), attempt: lastAttempt(u), model: u.model, verdict: u.verdict, worker: u.worker, owns: u.owns, cost: u.cost, updatedAt: iso(u.ago), group: groupOf(u) });
+  // the claim-effort unit ships two untriaged signals; a learning triages one of them
+  function untriagedSignals(u) {
+    if (u.id !== "claim-effort") return [];
+    return ["permission-denied", "no-plan"].filter((s) => !(u.triaged || []).includes(s));
+  }
 
   // ---------------------------------------------------------------- explain
   function explain(u) {
@@ -389,11 +394,20 @@
         u.notes.r2 = arg;
         return result(["flywheel", "inspect", id, "--verdict", "rework", "--note", arg, "--session", "desktop"], "inspected rework: " + arg);
       }
+      if (action === "triage") {
+        let p;
+        try { p = JSON.parse(arg || "{}"); } catch (e) { return fail("triage " + id + ": the JSON did not parse"); }
+        if (!p.signal || !p.title || !p.observed || !p.ask) return fail("triage " + id + ": signal, title, observed and ask are required");
+        (u.triaged = u.triaged || []).push(p.signal);
+        u.learningN = (u.learningN || 0) + 1;
+        return result(["flywheel", "feedback", "add", "--task", id, "--severity", p.severity || "P2", "--title", p.title, "--observed", p.observed, "--evidence", p.evidence || ".flywheel/events.jsonl", "--ask", p.ask, "--signals", p.signal, "--scope", p.scope || "project"], "L-0" + (6 + u.learningN) + " recorded: " + p.title);
+      }
       if (action === "land") {
-        if (id === "claim-effort" && !u.allowUntriaged && !arg) {
-          return result(["flywheel", "land", id, "--merge"], "flywheel land: T9: task claim-effort has 2 untriaged signal(s) (r1 permission-denied, r1 no-plan); triage them with flywheel feedback add --task claim-effort ... --signals <signal>, or land with --allow-untriaged <reason>", 6);
+        const untriaged = untriagedSignals(u);
+        if (untriaged.length && !arg) {
+          const list = untriaged.map((s) => "r1 " + s).join(", ");
+          return result(["flywheel", "land", id, "--merge"], "flywheel land: T9: task " + id + " has " + untriaged.length + " untriaged signal(s) (" + list + "); triage them with flywheel feedback add --task " + id + " ... --signals <signal>, or land with --allow-untriaged <reason>", 6);
         }
-        u.allowUntriaged = true;
         Object.assign(u, { phase: "landed", commit: "a41c9e0" });
         const argv = ["flywheel", "land", id, "--merge"]; if (arg) argv.push("--allow-untriaged", arg);
         return result(argv, "landed a41c9e0 tree 7d1f02aa");
